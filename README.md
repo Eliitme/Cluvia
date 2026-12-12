@@ -140,6 +140,8 @@ until it is removed from the kubeconfig (kind removes it on delete).
 - macOS only. There is no Windows or Linux build.
 - Helm features call the `helm` CLI and are unavailable without it.
 - Writing the kubeconfig drops YAML comments in that file (a backup is kept first).
+- Legacy `auth-provider` entries and username/password users are rejected with an error; exec credential plugins
+  replace both.
 - CPU/memory columns and usage charts are empty without metrics-server and Prometheus.
 - What you can see and change is limited by your RBAC permissions; forbidden lists show an error in place of rows.
 - Automated testing covers kind only (see [Works with](#works-with)).
