@@ -62,7 +62,7 @@ cluster names, addresses or credentials.
 ### Feature status
 
 Every feature below ships in the [latest release](https://github.com/Eliitme/Cluvia/releases/latest). The last column
-names the automated tests that cover it. Integration tests run against a real kind cluster (see
+names the test suites that cover it. Integration tests run against a real kind cluster (see
 [CONTRIBUTING.md](CONTRIBUTING.md#tests)); unit tests run in CI on every pull request.
 
 | Feature | Requires | Covered by |
@@ -72,16 +72,17 @@ names the automated tests that cover it. Integration tests run against a real ki
 | Client certificate, token and credential plugin auth | plugin installed for plugin auth | `ClientIdentityFactoryTests`, `ExecCredentialDecodingTests`, `CredentialRotationIntegrationTests` |
 | Live lists of built-in kinds and CRDs | `list`/`watch` RBAC | `WatchCacheIntegrationTests`, `WatchLifecycleIntegrationTests`, `ReflectorRelistTests` |
 | 5,000-pod namespace under 60 MB of store memory | | `WatchCacheScaleIntegrationTests` (opt-in) |
-| Filters (`name`, `label=value`, `status:running`) | | `BrowserLogicTests` |
+| Filters (`name`, `label=value`, `status:running`) | | `RowFilterTests` |
 | Pod and workload logs | `pods/log` RBAC | `LogsAndApplyIntegrationTests`, `LogFilterAndFormatTests` |
 | Shell and port-forward without `kubectl` | `pods/exec`, `pods/portforward` RBAC | `ExecAndPortForwardIntegrationTests` |
 | Edit YAML with dry run and server-side apply | `patch` RBAC | `LogsAndApplyIntegrationTests` |
-| Scale, restart, rollout status | `patch` RBAC | `RolloutIntegrationTests`, `RolloutAndCronJobTests` |
-| Delete and force delete | `delete` RBAC | `ForceDeleteIntegrationTests`, `DeleteOptionsTests` |
-| Cordon, drain, node shell | node and eviction RBAC; node shell runs a privileged pod | `NodeOpsIntegrationTests`, `NodeDrainerTests` |
+| Scale and restart | `patch` RBAC | manual |
+| Rollout history, rollback, pause and resume; trigger a CronJob | `patch` RBAC; `create` on Jobs to trigger | `RolloutIntegrationTests`, `RolloutAndCronJobTests` |
+| Delete and force delete | `delete` RBAC; `patch` to remove finalizers | `ForceDeleteIntegrationTests`, `DeleteOptionsTests` |
+| Cordon, drain, node shell | node and eviction RBAC; node shell creates a privileged pod in `kube-system` | `NodeOpsIntegrationTests` (drain opt-in), `NodeDrainerTests` |
 | CPU/memory columns | metrics-server | `QuantityTests` |
-| Usage charts | Prometheus in the cluster | `PrometheusTests` |
-| Helm releases: values, manifests, history, upgrade, roll back, uninstall | `helm` CLI | `HelmRunnerTests`, `HelmLocatorTests` |
+| Usage charts | Prometheus in the cluster; `get` on `services/proxy` | `PrometheusTests` |
+| Helm releases: values, manifests, history, upgrade, roll back, uninstall | `helm` CLI | `HelmDecodingTests`, `HelmLocatorTests`, `HelmLifecycleIntegrationTests` |
 | Command palette (⌘K) | | manual |
 | In-app updates | release build | manual |
 
@@ -123,17 +124,17 @@ container runtime kind supports).
 ```sh
 brew install kind
 kind create cluster --name cluvia-demo          # adds the context kind-cluvia-demo to ~/.kube/config
-kubectl create deployment web --image=nginx --replicas=2   # optional: something to look at
+kubectl create deployment web --image=nginx --replicas=2   # optional, needs kubectl: something to look at
 ```
 
-1. Open Cluvia. The sidebar lists every context from your kubeconfig; `kind-cluvia-demo` appears under
-   `~/.kube/config`.
-2. Click the context to connect. The status bar shows the cluster name and Kubernetes version.
+1. Open Cluvia. The sidebar lists every context from your kubeconfig, including `kind-cluvia-demo`.
+2. Double-click the context (or select it and press Return) to connect. The status bar shows the context name and
+   Kubernetes version.
 3. Open **Workloads › Pods**, select a pod and use the toolbar or the detail panel for logs, shell and port-forward.
 4. Press ⌘K to jump to any kind, namespace or object.
 
-Remove the cluster afterwards with `kind delete cluster --name cluvia-demo`. Cluvia keeps the context in the sidebar
-until it is removed from the kubeconfig (kind removes it on delete).
+Remove the cluster afterwards with `kind delete cluster --name cluvia-demo`. kind also removes the context from the
+kubeconfig; the sidebar drops it the next time the list reloads (the refresh button at the bottom of the sidebar).
 
 ## Limitations
 
@@ -166,7 +167,7 @@ Yes, for noncommercial use under the [PolyForm Noncommercial License](LICENSE). 
 
 **Does Cluvia send my data anywhere?**
 No. It connects to your clusters (and to Prometheus inside them, through the API server, for usage charts) and,
-unless you turn it off, to GitHub once a day to check for updates. There is no account, telemetry or cloud service.
+if you allow automatic update checks, to GitHub once a day. There is no account, telemetry or cloud service.
 [SECURITY.md](SECURITY.md#how-cluvia-handles-credentials) describes how credentials are handled.
 
 **Which macOS versions are supported?**
