@@ -26,6 +26,14 @@ releases.</p>
   <img src=".github/assets/screenshot-browser.png" alt="Cluvia showing deployments with the detail panel" width="900">
 </p>
 
+## Why Cluvia
+
+Day-to-day cluster work from a terminal means switching contexts, repeating `get`, `describe` and `logs`, and keeping
+shells and port-forwards alive in separate windows. Cluvia keeps every context from your kubeconfig in one window,
+keeps resource lists current through watches, and puts logs, shells, port-forwards and YAML edits next to the object
+they belong to. It runs on your Mac, talks to the Kubernetes API directly, and has no account, telemetry or cloud
+service.
+
 ## Features
 
 - **Native and light.** SwiftUI and AppKit, no Electron. Watches thousands of objects with a small memory footprint.
@@ -41,19 +49,52 @@ releases.</p>
 - **Kubeconfig editing.** Add contexts by form, from a file or by pasting YAML; edit, rename, delete and set the
   current context. Edits go to the file that defines each entry, keep fields Cluvia does not know about, and save a
   backup first.
-- **Helm.** Browse releases, values, manifests and history (needs the `helm` CLI).
+- **Helm.** Browse releases, values, manifests and history; upgrade, roll back and uninstall (needs the `helm` CLI).
 - **Command palette** (⌘K) to jump to any kind, namespace, object or cluster.
 
 <p align="center">
   <img src=".github/assets/screenshot-logs.png" alt="Cluvia streaming pod logs in the bottom panel" width="900">
 </p>
 
+Screenshots show a local [kind](https://kind.sigs.k8s.io) cluster running demo workloads; they contain no real
+cluster names, addresses or credentials.
+
+### Feature status
+
+Every feature below ships in the [latest release](https://github.com/Eliitme/Cluvia/releases/latest). The last column
+names the automated tests that cover it. Integration tests run against a real kind cluster (see
+[CONTRIBUTING.md](CONTRIBUTING.md#tests)); unit tests run in CI on every pull request.
+
+| Feature | Requires | Covered by |
+|---|---|---|
+| Contexts from one or more kubeconfig files | kubeconfig | `KubeConfigMergerTests` |
+| Add, edit, rename, delete contexts with backup | kubeconfig write access | `KubeConfigSetEditingTests` |
+| Client certificate, token and credential plugin auth | plugin installed for plugin auth | `ClientIdentityFactoryTests`, `ExecCredentialDecodingTests`, `CredentialRotationIntegrationTests` |
+| Live lists of built-in kinds and CRDs | `list`/`watch` RBAC | `WatchCacheIntegrationTests`, `WatchLifecycleIntegrationTests`, `ReflectorRelistTests` |
+| 5,000-pod namespace under 60 MB of store memory | | `WatchCacheScaleIntegrationTests` (opt-in) |
+| Filters (`name`, `label=value`, `status:running`) | | `BrowserLogicTests` |
+| Pod and workload logs | `pods/log` RBAC | `LogsAndApplyIntegrationTests`, `LogFilterAndFormatTests` |
+| Shell and port-forward without `kubectl` | `pods/exec`, `pods/portforward` RBAC | `ExecAndPortForwardIntegrationTests` |
+| Edit YAML with dry run and server-side apply | `patch` RBAC | `LogsAndApplyIntegrationTests` |
+| Scale, restart, rollout status | `patch` RBAC | `RolloutIntegrationTests`, `RolloutAndCronJobTests` |
+| Delete and force delete | `delete` RBAC | `ForceDeleteIntegrationTests`, `DeleteOptionsTests` |
+| Cordon, drain, node shell | node and eviction RBAC; node shell runs a privileged pod | `NodeOpsIntegrationTests`, `NodeDrainerTests` |
+| CPU/memory columns | metrics-server | `QuantityTests` |
+| Usage charts | Prometheus in the cluster | `PrometheusTests` |
+| Helm releases: values, manifests, history, upgrade, roll back, uninstall | `helm` CLI | `HelmRunnerTests`, `HelmLocatorTests` |
+| Command palette (⌘K) | | manual |
+| In-app updates | release build | manual |
+
 ## Works with
 
-Any conformant Kubernetes cluster your kubeconfig can reach: Amazon EKS, Google GKE, Azure AKS, DigitalOcean,
-Rancher and k3s, kind, minikube, Docker Desktop, OpenShift and self-managed clusters. Authentication with client
-certificates, tokens and credential plugins (`aws`, `gke-gcloud-auth-plugin`, `kubelogin`, OIDC helpers) works as in
-`kubectl`.
+**macOS:** 14 Sonoma or later. Release builds are universal (Apple silicon and Intel).
+
+**Kubernetes:** any conformant cluster your kubeconfig can reach. Cluvia uses only the standard Kubernetes API, and
+authentication with client certificates, tokens and credential plugins (`aws`, `gke-gcloud-auth-plugin`,
+`kubelogin`, OIDC helpers) follows the kubeconfig rules `kubectl` uses. Automated tests run against kind only; managed
+services such as EKS, GKE and AKS, and distributions such as k3s, minikube and OpenShift, are not part of automated
+testing. Reports from these environments are welcome in
+[Discussions](https://github.com/Eliitme/Cluvia/discussions).
 
 ## Install
 
@@ -73,6 +114,37 @@ Cluvia updates itself: it checks for new versions daily (you can turn this off) 
 - Credential plugins (cloud CLIs, OIDC helpers) run from your login shell's `PATH`.
 - `helm` is optional; without it the Helm section shows an install hint.
 - CPU/memory columns need metrics-server; usage charts use an in-cluster Prometheus (detected, or set per cluster).
+
+## Quickstart with a test cluster
+
+A throwaway [kind](https://kind.sigs.k8s.io) cluster is enough to try every feature. It needs Docker (or another
+container runtime kind supports).
+
+```sh
+brew install kind
+kind create cluster --name cluvia-demo          # adds the context kind-cluvia-demo to ~/.kube/config
+kubectl create deployment web --image=nginx --replicas=2   # optional: something to look at
+```
+
+1. Open Cluvia. The sidebar lists every context from your kubeconfig; `kind-cluvia-demo` appears under
+   `~/.kube/config`.
+2. Click the context to connect. The status bar shows the cluster name and Kubernetes version.
+3. Open **Workloads › Pods**, select a pod and use the toolbar or the detail panel for logs, shell and port-forward.
+4. Press ⌘K to jump to any kind, namespace or object.
+
+Remove the cluster afterwards with `kind delete cluster --name cluvia-demo`. Cluvia keeps the context in the sidebar
+until it is removed from the kubeconfig (kind removes it on delete).
+
+## Limitations
+
+- macOS only. There is no Windows or Linux build.
+- Helm features call the `helm` CLI and are unavailable without it.
+- Writing the kubeconfig drops YAML comments in that file (a backup is kept first).
+- CPU/memory columns and usage charts are empty without metrics-server and Prometheus.
+- What you can see and change is limited by your RBAC permissions; forbidden lists show an error in place of rows.
+- Automated testing covers kind only (see [Works with](#works-with)).
+- The app is not sandboxed: it reads kubeconfig files from any path in `KUBECONFIG` and runs credential plugins from
+  your login shell's `PATH`.
 
 ### About kubeconfig changes
 
