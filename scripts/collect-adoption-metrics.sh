@@ -16,7 +16,8 @@ for tool in gh curl jq; do
 done
 
 repo_json=$(gh api "repos/$REPO")
-releases_json=$(gh api --paginate "repos/$REPO/releases?per_page=100" | jq -s 'add')
+# Drafts are visible to maintainers only and are not published releases.
+releases_json=$(gh api --paginate "repos/$REPO/releases?per_page=100" | jq -s 'add | map(select(.draft | not))')
 pulls_json=$(gh api --paginate "repos/$REPO/pulls?state=closed&per_page=100" | jq -s 'add')
 issues_json=$(gh api --paginate "repos/$REPO/issues?state=all&per_page=100" | jq -s 'add')
 
@@ -30,8 +31,14 @@ merged_external=$(outside_authors '.[] | select(.merged_at != null)' <<<"$pulls_
 issue_external=$(outside_authors '.[] | select(.pull_request == null)' <<<"$issues_json")
 count_lines() { if [[ -z "$1" ]]; then echo 0; else wc -l <<<"$1" | tr -d ' '; fi; }
 
+# Without push access gh prints the error body on stdout and fails; report unknown in that case.
 traffic() {
-  gh api "repos/$REPO/traffic/$1" 2>/dev/null | jq -r '"\(.count) (\(.uniques) unique)"' || echo "unknown"
+  local body
+  if body=$(gh api "repos/$REPO/traffic/$1" 2>/dev/null); then
+    jq -r '"\(.count) (\(.uniques) unique)"' <<<"$body"
+  else
+    echo "unknown"
+  fi
 }
 
 scorecard=$(curl -fsS "https://api.scorecard.dev/projects/github.com/$REPO" 2>/dev/null |
@@ -49,7 +56,7 @@ cat <<EOF
 | DMG downloads, all releases | $(downloads '[.]dmg$') | same, assets ending in \`.dmg\` |
 | Update checks (\`appcast.xml\` downloads), all releases | $(downloads '^appcast[.]xml$') | same |
 | Checksum file downloads | $(downloads '[.]sha256$') | same |
-| Merged pull requests by people other than the owner | $(count_lines "$merged_external") | [GitHub API: pulls](https://api.github.com/repos/$REPO/pulls?state=closed) |
+| People other than the owner with a merged pull request | $(count_lines "$merged_external") | [GitHub API: pulls](https://api.github.com/repos/$REPO/pulls?state=closed) |
 | Issue authors other than the owner | $(count_lines "$issue_external") | [GitHub API: issues](https://api.github.com/repos/$REPO/issues?state=all) |
 | Repository views, last 14 days | $(traffic views) | GitHub API: traffic (needs push access) |
 | Repository clones, last 14 days | $(traffic clones) | same |

@@ -37,7 +37,7 @@ unchanged so that trends stay visible.
 | DMG downloads, all releases | 14 | same, assets ending in `.dmg` |
 | Update checks (`appcast.xml` downloads), all releases | 58 | same |
 | Checksum file downloads | 4 | same |
-| Merged pull requests by people other than the owner | 0 | [GitHub API: pulls](https://api.github.com/repos/Eliitme/Cluvia/pulls?state=closed) |
+| People other than the owner with a merged pull request | 0 | [GitHub API: pulls](https://api.github.com/repos/Eliitme/Cluvia/pulls?state=closed) |
 | Issue authors other than the owner | 0 | [GitHub API: issues](https://api.github.com/repos/Eliitme/Cluvia/issues?state=all) |
 | Repository views, last 14 days | 60 (7 unique) | GitHub API: traffic (needs push access) |
 | Repository clones, last 14 days | 53 (34 unique) | same |
