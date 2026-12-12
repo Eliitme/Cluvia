@@ -15,4 +15,4 @@
 - [ ] Unit tests pass (`swift test` in the packages, `xcodebuild … test` for the app)
 - [ ] New behavior is covered by tests where practical
 - [ ] No credentials or kubeconfig secrets in code, logs, tests or screenshots
-- [ ] Commit messages follow Conventional Commits
+- [ ] The pull request title follows Conventional Commits (it becomes the squashed commit message)

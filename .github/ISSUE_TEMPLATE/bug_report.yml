@@ -24,7 +24,8 @@ body:
     id: cluvia
     attributes:
       label: Cluvia version
-      placeholder: 0.1.0
+      description: Shown in Cluvia › About Cluvia.
+      placeholder: 0.3.0
     validations:
       required: true
   - type: input
