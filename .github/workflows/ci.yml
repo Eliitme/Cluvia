@@ -61,7 +61,7 @@ jobs:
       - name: Scripts
         # build-release.sh is zsh, which shellcheck does not parse; the release dry run executes it instead.
         run: |
-          shellcheck --severity=warning scripts/render-app-icon.sh
+          find scripts -name '*.sh' ! -name build-release.sh -exec shellcheck --severity=warning {} +
           python3 -m py_compile scripts/make_appcast.py
 
   # Builds the DMG the way the release workflow does, without signing, so a broken release script or a compile error
