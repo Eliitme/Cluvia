@@ -9,7 +9,7 @@ on:
 
 # A newer push to the same branch or pull request replaces a run still in progress.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -68,7 +68,9 @@ jobs:
   # that only shows in the universal Release build is found before a release is tagged. Runs on main, on the
   # release-please pull request and on demand; it publishes nothing.
   release-dry-run:
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--')
+    if: >-
+      github.event_name != 'pull_request' ||
+      (startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-26
     timeout-minutes: 45
     steps:
