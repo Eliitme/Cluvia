@@ -165,8 +165,9 @@ Yes, for noncommercial use under the [PolyForm Noncommercial License](LICENSE). 
 [get in touch](mailto:levanlong220700@gmail.com).
 
 **Does Cluvia send my data anywhere?**
-No. It connects only to your clusters (and Prometheus inside them for usage charts). There is no account, telemetry
-or cloud service.
+No. It connects to your clusters (and to Prometheus inside them, through the API server, for usage charts) and,
+unless you turn it off, to GitHub once a day to check for updates. There is no account, telemetry or cloud service.
+[SECURITY.md](SECURITY.md#how-cluvia-handles-credentials) describes how credentials are handled.
 
 **Which macOS versions are supported?**
 macOS 14 Sonoma and later, on Apple silicon and Intel.
