@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # A newer push to the same branch or pull request replaces a run still in progress.
 concurrency:
@@ -38,3 +39,57 @@ jobs:
           xcodegen generate
           xcodebuild test -project Cluvia.xcodeproj -scheme Cluvia -destination 'platform=macOS' \
             -skipPackagePluginValidation -derivedDataPath build/DerivedData
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Workflows
+        # actionlint also runs shellcheck (preinstalled on the runner) over every run: script.
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tgz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+      - name: Scripts
+        # build-release.sh is zsh, which shellcheck does not parse; the release dry run executes it instead.
+        run: |
+          shellcheck --severity=warning scripts/render-app-icon.sh
+          python3 -m py_compile scripts/make_appcast.py
+
+  # Builds the DMG the way the release workflow does, without signing, so a broken release script or a compile error
+  # that only shows in the universal Release build is found before a release is tagged. Runs on main, on the
+  # release-please pull request and on demand; it publishes nothing.
+  release-dry-run:
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--')
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          brew install xcodegen
+          xcodebuild -downloadComponent MetalToolchain
+      - name: Unsigned DMG
+        run: UNSIGNED=1 scripts/build-release.sh
+      - name: Check the build
+        run: |
+          archs=$(lipo -archs build/release/export/Cluvia.app/Contents/MacOS/Cluvia)
+          echo "Architectures: $archs"
+          [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+          cd build/release && shasum -a 256 -c Cluvia-*.dmg.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cluvia-unsigned-dmg
+          path: build/release/Cluvia-*.dmg*
+          retention-days: 7
+          if-no-files-found: error

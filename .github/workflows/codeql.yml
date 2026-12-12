@@ -46,7 +46,7 @@ jobs:
       - name: Toolchain and dependencies
         if: matrix.build-mode == 'manual'
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)"
           swift --version
           swift package resolve --package-path Packages/HelmKit
       - uses: github/codeql-action/init@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4.39.0

@@ -1,0 +1,4 @@
+# Labels of the self-hosted runner used by integration.yml (a Mac with Docker, kind and helm).
+self-hosted-runner:
+  labels:
+    - docker
