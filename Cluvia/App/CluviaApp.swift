@@ -17,10 +17,14 @@ struct CluviaApp: App {
     var body: some Scene {
         // One window: clusters in the sidebar, the selected one in the detail area.
         Window("Cluvia", id: "main") {
-            MainWindowView()
-                .environment(catalog)
-                .environment(settings)
-                .task { openLaunchContext() }
+            if TestHost.isRunning {
+                Color.clear
+            } else {
+                MainWindowView()
+                    .environment(catalog)
+                    .environment(settings)
+                    .task { openLaunchContext() }
+            }
         }
         .defaultSize(width: 1280, height: 800)
         .commands {
