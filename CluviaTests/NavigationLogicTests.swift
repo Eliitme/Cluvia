@@ -98,6 +98,12 @@ struct NavigationLogicTests {
         #expect(OwnedObjectsRow.reloadKey(of: replicaSet(replicas: 3, observed: 2)) != base)
     }
 
+    /// Back and Forward do nothing while a sheet is open, so the host app must not open windows or sheets of its own.
+    @Test func hostAppStaysIdleDuringTests() {
+        #expect(TestHost.isRunning)
+        #expect(!ClusterSession.sheetIsOpen)
+    }
+
     @Test func historyIsCappedAndDropsForwardOnVisit() {
         var history = NavigationHistory()
         for index in 0..<60 { history.visit(.kind(Self.pods, Self.key("\(index)"))) }
