@@ -190,7 +190,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for tests, project layout and release pac
 
 ## Contributing
 
-Issues, ideas and pull requests are welcome. Please read the [contributing guide](CONTRIBUTING.md) and the
+Issues, ideas and pull requests are welcome. The [roadmap](ROADMAP.md) shows what is planned next. Please read the [contributing guide](CONTRIBUTING.md) and the
 [code of conduct](CODE_OF_CONDUCT.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 Thanks to everyone who has contributed:
