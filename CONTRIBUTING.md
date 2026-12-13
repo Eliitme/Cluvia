@@ -139,6 +139,28 @@ How a release happens ([`.github/workflows/release.yml`](.github/workflows/relea
 5. The homebrew job updates the version and checksum in the
    [Homebrew cask](https://github.com/Eliitme/homebrew-tap/blob/main/Casks/cluvia.rb).
 
+### Checks before a release
+
+- **Every pull request:** `build-and-test` (package unit tests, app build and tests), `lint` (actionlint, which also
+  runs shellcheck on workflow scripts; shellcheck on bash scripts; a Python syntax check) and CodeQL.
+- **`main`, the release pull request and manual runs:** `release-dry-run` builds the universal DMG with
+  `UNSIGNED=1 scripts/build-release.sh`, checks that it contains `arm64` and `x86_64`, verifies its checksum and keeps
+  it as a workflow artifact for 7 days. It publishes nothing.
+- A release is published only when a maintainer merges the release-please pull request.
+
+The same unsigned build runs locally with `UNSIGNED=1 scripts/build-release.sh`.
+
+### Verifying a download
+
+Each release has a `.sha256` file next to its DMG. In the folder that holds both:
+
+```sh
+shasum -a 256 -c Cluvia-X.Y.Z.dmg.sha256
+```
+
+After installing, `spctl --assess --type execute -v /Applications/Cluvia.app` reports
+`source=Notarized Developer ID` for an official build.
+
 `CHANGELOG.md` is bundled into the app: it shows "What's New" once after an update and lists every release under
 **Help › Release Notes**.
 
