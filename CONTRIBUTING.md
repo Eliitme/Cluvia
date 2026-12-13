@@ -14,6 +14,15 @@ By contributing you agree that your contribution is licensed under the project's
 - **Ask a question** in [Discussions](https://github.com/Eliitme/Cluvia/discussions).
 - **Report a security issue** privately, as described in [SECURITY.md](SECURITY.md).
 
+## Finding something to work on
+
+- Issues labelled [`good first issue`](https://github.com/Eliitme/Cluvia/labels/good%20first%20issue) are small,
+  self-contained and name the files involved. [`help wanted`](https://github.com/Eliitme/Cluvia/labels/help%20wanted)
+  marks larger items where outside help is welcome.
+- Search [open and closed issues](https://github.com/Eliitme/Cluvia/issues?q=is%3Aissue) before opening a new one.
+- Comment on an issue before starting so that two people do not build the same thing. For changes that are not
+  tracked yet, open an issue or a discussion first unless the change is a small fix.
+
 ## Development setup
 
 Requirements: macOS 14 or later, Xcode 26 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -32,6 +41,9 @@ xcodebuild -project Cluvia.xcodeproj -scheme Cluvia -skipPackagePluginValidation
 ```
 
 Edit `project.yml`, not the generated project.
+
+To check that the setup works, run the unit tests from [Tests](#tests). They need no cluster and finish in a few
+minutes on a recent Mac; the first run also downloads the Swift package dependencies.
 
 ### Layout
 
@@ -85,6 +97,18 @@ CI (`.github/workflows/ci.yml`) runs the unit tests and the app build on every p
 5. Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages, e.g.
    `fix: keep the detail header at the top`.
 6. Fill in the pull request template, including screenshots for UI changes.
+
+Pull requests are squash-merged, and the pull request title becomes the commit message on `main`. The title
+therefore follows Conventional Commits as well, since it decides the version bump and the changelog entry (see
+[Releases](#releases)).
+
+### Review
+
+- CI (`build-and-test`) and CodeQL must pass before a merge. CI runs on pull requests from forks as well; the
+  cluster integration suite does not, so describe any manual cluster testing in the pull request.
+- Review conversations must be resolved before a merge.
+- The review looks at behavior and tests first, then at structure and naming. Expect questions about edge cases:
+  disconnects, RBAC errors, large clusters and kubeconfig variants.
 
 Changes that touch the user's kubeconfig must keep fields Cluvia does not model, back up the file before writing,
 and never log or display credentials.
