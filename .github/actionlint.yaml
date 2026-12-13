@@ -1,4 +1,5 @@
-# Labels of the self-hosted runner used by integration.yml (a Mac with Docker, kind and helm).
+# Labels of self-hosted runners: integration.yml (a Mac with Docker, kind and helm) and ci.yml (the maintainer's Mac).
 self-hosted-runner:
   labels:
     - docker
+    - cluvia-mac

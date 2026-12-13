@@ -17,7 +17,9 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: macos-26
+    # Pushes, manual runs and pull requests from this repository's own branches use the maintainer's self-hosted Mac
+    # (label cluvia-mac); pull requests from forks always run on GitHub-hosted runners, so outside code never reaches it.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","cluvia-mac"]') || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,7 +73,9 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       (startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: macos-26
+    # Pushes, manual runs and pull requests from this repository's own branches use the maintainer's self-hosted Mac
+    # (label cluvia-mac); pull requests from forks always run on GitHub-hosted runners, so outside code never reaches it.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","cluvia-mac"]') || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
