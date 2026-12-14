@@ -13,7 +13,7 @@ extension ResourceAction {
     var route: Route {
         switch self {
         case .logs, .shell, .edit: .immediate
-        case .portForward, .scale, .drain, .delete, .rolloutHistory: .sheet
+        case .portForward, .compare, .scale, .drain, .delete, .rolloutHistory: .sheet
         case .restart, .pause, .resume, .trigger, .cordon, .uncordon, .nodeShell: .confirm
         }
     }

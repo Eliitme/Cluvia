@@ -3,7 +3,7 @@ import KubeKit
 
 enum ResourceAction: String, CaseIterable, Identifiable {
     // Declaration order is the Object menu's order; Delete stays last.
-    case logs, shell, portForward, edit, scale, restart, rolloutHistory, pause, resume, trigger, cordon, uncordon, drain, nodeShell, delete
+    case logs, shell, portForward, edit, compare, scale, restart, rolloutHistory, pause, resume, trigger, cordon, uncordon, drain, nodeShell, delete
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum ResourceAction: String, CaseIterable, Identifiable {
         case .shell: "Shell"
         case .portForward: "Forward Port…"
         case .edit: "Edit YAML"
+        case .compare: "Compare…"
         case .scale: "Scale…"
         case .restart: "Restart"
         case .rolloutHistory: "Rollout History…"
@@ -33,6 +34,7 @@ enum ResourceAction: String, CaseIterable, Identifiable {
         case .shell: "terminal"
         case .portForward: "arrow.left.arrow.right"
         case .edit: "pencil"
+        case .compare: "rectangle.split.2x1"
         case .scale: "arrow.up.and.down"
         case .restart: "arrow.clockwise"
         case .rolloutHistory: "clock.arrow.circlepath"
@@ -64,6 +66,7 @@ enum ResourceAction: String, CaseIterable, Identifiable {
         if Self.hasPodSelector(kind) { actions.append(.logs) }
         if core && ["Pod", "Service"].contains(kind.kind) || apps && kind.kind == "Deployment" { actions.append(.portForward) }
         actions.append(.edit)
+        if apps, ["Deployment", "StatefulSet", "DaemonSet"].contains(kind.kind) { actions.append(.compare) }
         if apps, ["Deployment", "StatefulSet", "ReplicaSet"].contains(kind.kind) { actions.append(.scale) }
         if apps, ["Deployment", "StatefulSet", "DaemonSet"].contains(kind.kind) { actions.append(.restart) }
         if apps, kind.kind == "Deployment" { actions += [.rolloutHistory, .pause, .resume] }

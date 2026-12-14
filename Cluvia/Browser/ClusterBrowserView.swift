@@ -75,6 +75,8 @@ struct ActionSheetsModifier: ViewModifier {
                     DeleteSheet(session: session, pending: pending)
                 case .rolloutHistory:
                     RolloutHistorySheet(session: session, pending: pending)
+                case .compare:
+                    CompareWorkloadSheet(session: session, pending: pending, catalog: catalog)
                 case .restart, .pause, .resume, .trigger, .cordon, .uncordon, .nodeShell:
                     ConfirmActionSheet(pending: pending, contextName: session.contextName) {
                         await session.perform(pending)

@@ -12,7 +12,7 @@ extension ResourceAction {
         case .restart: KeyboardShortcut("r", modifiers: [.command, .option])
         // Not ⌘⌫: in text fields that deletes to the start of the line.
         case .delete: KeyboardShortcut(.delete, modifiers: [.command, .option])
-        case .cordon, .uncordon, .drain, .nodeShell, .rolloutHistory, .pause, .resume, .trigger: nil
+        case .compare, .cordon, .uncordon, .drain, .nodeShell, .rolloutHistory, .pause, .resume, .trigger: nil
         }
     }
 
