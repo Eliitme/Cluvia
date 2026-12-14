@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap covers December 2026 to May 2027. It groups the open issues into five tracks and links to each issue;
+This roadmap covers December 2026 to May 2027. It groups the open issues into six tracks and links to each issue;
 details, discussion and progress live in the issues. Dates are targets for planning and change when priorities
 change. Implementation of a design item is scheduled once its design is reviewed.
 
@@ -67,6 +67,24 @@ Benchmarks come before optimizations; budgets are set from the measured baseline
 | Issue | Status | Measurable outcome | Depends on |
 |---|---|---|---|
 | [#34](https://github.com/Eliitme/Cluvia/issues/34) Port-forwards across a rollout | design | After a rolling update a new request to the same localhost URL succeeds without recreating the forward | |
+
+### 6. Access and security (January to May 2027)
+
+Issues in this track also carry the `security` label. Protected contexts and permission checks guard against mistakes in
+the app; the security boundary stays with RBAC on the cluster. Every item reads what the cluster already has: no bundled
+scanner and no external vulnerability database.
+
+| Issue | Status | Measurable outcome | Depends on |
+|---|---|---|---|
+| [#76](https://github.com/Eliitme/Cluvia/issues/76) Protected contexts | design | On a Read-only kind context no write request reaches the API server; break-glass expires after 15 minutes | #24 for the scope banner |
+| [#77](https://github.com/Eliitme/Cluvia/issues/77) Permission-aware actions | design | A `view`-bound context sees Shell, Edit, Scale and Delete disabled with a reason; an incomplete rules review disables nothing | |
+| [#78](https://github.com/Eliitme/Cluvia/issues/78) Current identity and permissions | design | Admin and `view` contexts on kind show different identities and matrices; older clusters fall back to the kubeconfig user | #77 |
+| [#79](https://github.com/Eliitme/Cluvia/issues/79) Security settings in the inspector | design | A privileged pod with a hostPath volume shows two `baseline` violations; a `restricted` pod shows none | |
+| [#80](https://github.com/Eliitme/Cluvia/issues/80) Posture filters and column | design | Each `sec:` and `image:` filter term returns the expected fixture rows | #79 |
+| [#81](https://github.com/Eliitme/Cluvia/issues/81) Local action journal | design | Each write action records one entry with its `Audit-Id`; Secret values in diffs are masked; file mode 0600 | #76, #78 |
+| [#82](https://github.com/Eliitme/Cluvia/issues/82) RBAC explorer | design | The rules of a `view` ServiceAccount, aggregated roles included, and the subjects allowed to `get secrets` in a namespace match the fixture | |
+| [#83](https://github.com/Eliitme/Cluvia/issues/83) PolicyReport results | design | Findings from both PolicyReport API groups appear once on the referenced object; clusters without the CRDs show no change | #79 |
+| [#84](https://github.com/Eliitme/Cluvia/issues/84) Trivy Operator reports | design | Vulnerability counts and fixable CVEs appear on the referenced workload without double counting | #83 |
 
 ## Not planned
 
