@@ -13,6 +13,9 @@ struct OverviewView: View {
             KindSpecificSections(object: object, revealSecrets: $revealSecrets) { request in
                 session.open(request, pod: object)
             }
+            if object.kind == "Service", object.apiVersion == "v1" {
+                ServiceBackendsSection(session: session, service: object)
+            }
             ConditionsSection(conditions: object.json[path: "status", "conditions"]?.arrayValue ?? [])
             if MetricsChartsSection.supportedKinds.contains(object.kind ?? "") {
                 MetricsChartsSection(session: session, object: object)
