@@ -120,7 +120,7 @@ public actor KubeTransport {
         urlRequest.httpMethod = request.method
         urlRequest.httpBody = request.body
         urlRequest.setValue(request.accept, forHTTPHeaderField: "Accept")
-        urlRequest.setValue("Cluvia", forHTTPHeaderField: "User-Agent")
+        urlRequest.setValue(UserAgent.value, forHTTPHeaderField: "User-Agent")
         if let contentType = request.contentType { urlRequest.setValue(contentType, forHTTPHeaderField: "Content-Type") }
         if let token = current.bearerToken { urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         return (urlRequest, current.generation)
