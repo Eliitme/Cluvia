@@ -15,6 +15,7 @@ final class ResourceTableCoordinator: NSObject, NSTableViewDataSource, NSTableVi
     private var columns: [ResourceTableColumn] = []
     private var extras = TableExtras.none
     private var showNamespace = false
+    private var staleNamespaces: Set<String> = []
     private var rows: [ResourceTableRow] = []
     private(set) var sorted: [ResourceTableRow] = []
     private var applyingSelection = false
@@ -24,7 +25,8 @@ final class ResourceTableCoordinator: NSObject, NSTableViewDataSource, NSTableVi
         self.selection = selection
     }
 
-    func update(columns: [ResourceTableColumn], rows: [ResourceTableRow], showNamespace: Bool, extras: TableExtras, selected: ObjectKey?) {
+    func update(columns: [ResourceTableColumn], rows: [ResourceTableRow], showNamespace: Bool, extras: TableExtras,
+                staleNamespaces: Set<String> = [], selected: ObjectKey?) {
         guard let tableView else { return }
         // NSTableView trims an out-of-range selection during reload and reports it as a user change;
         // suppress that so the bound selection survives filtering and shrinking lists.
@@ -36,7 +38,8 @@ final class ResourceTableCoordinator: NSObject, NSTableViewDataSource, NSTableVi
             self.extras = extras
             rebuildColumns(in: tableView)
         }
-        if rows != self.rows || extras.version != self.extras.version {
+        if rows != self.rows || extras.version != self.extras.version || staleNamespaces != self.staleNamespaces {
+            self.staleNamespaces = staleNamespaces
             self.rows = rows
             self.extras = extras
             resort()
@@ -83,7 +86,7 @@ final class ResourceTableCoordinator: NSObject, NSTableViewDataSource, NSTableVi
     // MARK: Values and sorting
 
     func text(for row: ResourceTableRow, column identifier: NSUserInterfaceItemIdentifier) -> String {
-        if identifier == Self.namespaceColumn { return row.object.namespace ?? "" }
+        if identifier == Self.namespaceColumn { return ScopeHealth.namespaceLabel(row.object.namespace, stale: staleNamespaces) }
         if let extra = TableExtras.extraID(identifier) { return extras.value(extra, row)?.text ?? "" }
         guard let index = cellIndex(identifier) else { return "" }
         // The server's Age text is frozen at list time; compute it from creationTimestamp instead.
