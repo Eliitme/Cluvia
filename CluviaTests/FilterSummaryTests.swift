@@ -8,9 +8,16 @@ struct FilterSummaryTests {
     }
 
     @Test func subtitleShowsFilteredCountOnlyWhileFiltering() {
-        #expect(Self.summary(total: 12, visible: 12).subtitle == "Pods · 12")
-        #expect(Self.summary(total: 12, visible: 3, query: "web").subtitle == "Pods · 3 of 12")
-        #expect(Self.summary(total: 12, visible: 12, query: "   ").subtitle == "Pods · 12")
+        #expect(Self.summary(total: 12, visible: 12).subtitle == "Pods · 12 · all namespaces")
+        #expect(Self.summary(total: 12, visible: 3, query: "web").subtitle == "Pods · 3 of 12 · all namespaces")
+        #expect(Self.summary(total: 12, visible: 12, query: "   ").subtitle == "Pods · 12 · all namespaces")
+    }
+
+    @Test func subtitleNamesTheScopeCompactly() {
+        #expect(Self.summary(total: 3, visible: 3, namespaces: ["prod"]).subtitle == "Pods · 3 · prod")
+        #expect(Self.summary(total: 3, visible: 3, namespaces: ["a", "b"]).subtitle == "Pods · 3 · a, b")
+        #expect(Self.summary(total: 3, visible: 3, namespaces: ["a", "b", "c"]).subtitle == "Pods · 3 · 3 namespaces")
+        #expect(Self.summary(total: 3, visible: 3, namespaces: ["a"], namespaced: false).subtitle == "Pods · 3 · cluster-wide")
     }
 
     @Test func emptyScopeIsToldApartFromNoMatches() {

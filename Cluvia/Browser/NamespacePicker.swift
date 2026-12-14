@@ -25,14 +25,16 @@ struct NamespacePicker: View {
             Label(title, systemImage: "square.stack.3d.up").labelStyle(.titleAndIcon)
         }
         .fixedSize()
-        .help("Namespaces shown")
+        .help(session.selectedNamespaces.isEmpty ? "Showing all namespaces"
+            : "Showing namespaces: \(session.selectedNamespaces.sorted().joined(separator: ", "))")
     }
 
     private var title: String {
-        switch session.selectedNamespaces.count {
+        let selected = session.selectedNamespaces.sorted()
+        return switch selected.count {
         case 0: "All Namespaces"
-        case 1: session.selectedNamespaces.first!
-        default: "\(session.selectedNamespaces.count) Namespaces"
+        case 1, 2: selected.joined(separator: ", ")
+        default: "\(selected.count) Namespaces"
         }
     }
 }

@@ -14,8 +14,21 @@ struct FilterSummary: Equatable {
 
     var isFiltering: Bool { !RowFilter(query).isEmpty }
 
+    /// "Pods · 3 of 12 · prod": kind, count and scope. The subtitle stays visible when a narrow window moves the
+    /// namespace menu into the toolbar's overflow, so the scope is readable before acting on a row.
     var subtitle: String {
-        isFiltering ? "\(kindTitle) · \(visible) of \(total)" : "\(kindTitle) · \(total)"
+        let count = isFiltering ? "\(visible) of \(total)" : "\(total)"
+        return "\(kindTitle) · \(count) · \(Self.compactScope(namespaces, namespaced: namespaced))"
+    }
+
+    /// Short scope: "cluster-wide", "all namespaces", one or two names, or "5 namespaces".
+    static func compactScope(_ namespaces: [String], namespaced: Bool) -> String {
+        guard namespaced else { return "cluster-wide" }
+        switch namespaces.count {
+        case 0: return "all namespaces"
+        case 1, 2: return namespaces.joined(separator: ", ")
+        default: return "\(namespaces.count) namespaces"
+        }
     }
 
     /// Where the rows come from, as a phrase: "all namespaces", "namespace prod", "namespaces a, b", "the cluster".
