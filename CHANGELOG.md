@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.0](https://github.com/Eliitme/Cluvia/compare/v0.3.1...v0.4.0) (2026-12-14)
+
+
+### Features
+
+* **actions:** compare a workload with its copy in another context or namespace ([#68](https://github.com/Eliitme/Cluvia/issues/68)) ([f072c41](https://github.com/Eliitme/Cluvia/commit/f072c413509aae5a50d61f38809851538df7eb47))
+* **browser:** keep the cluster scope readable in narrow windows ([#59](https://github.com/Eliitme/Cluvia/issues/59)) ([5a2eabc](https://github.com/Eliitme/Cluvia/commit/5a2eabced060d11761077b81f5c143a722ea3d01))
+* **browser:** name namespaces whose results are stale or unavailable ([#58](https://github.com/Eliitme/Cluvia/issues/58)) ([530b485](https://github.com/Eliitme/Cluvia/commit/530b485d8a54bacdbd04ae69dde7f1e463472d73))
+* **browser:** save a cluster, kind, namespaces and filter as a named view ([#63](https://github.com/Eliitme/Cluvia/issues/63)) ([fe18fc0](https://github.com/Eliitme/Cluvia/commit/fe18fc0510da6bd6f31d70bfe541972df96c34b5))
+* **browser:** show filtered counts, examples and a clear action for filters ([#55](https://github.com/Eliitme/Cluvia/issues/55)) ([48e3c6c](https://github.com/Eliitme/Cluvia/commit/48e3c6c3a5a379a490c5078dc9b04af6ca38c71a))
+* **inspector:** compare a CronJob's runs and open the pods behind them ([#64](https://github.com/Eliitme/Cluvia/issues/64)) ([2760ab0](https://github.com/Eliitme/Cluvia/commit/2760ab064dfb78507e641bbd8740357bc54e8c99))
+* **inspector:** follow an Argo CD Application from its health to the failing pod ([#67](https://github.com/Eliitme/Cluvia/issues/67)) ([75a48af](https://github.com/Eliitme/Cluvia/commit/75a48af2c12e1af3cdc7e2ae4a7b34290e9690f0))
+* **inspector:** show why a container restarted and open the logs that explain it ([#56](https://github.com/Eliitme/Cluvia/issues/56)) ([72436fa](https://github.com/Eliitme/Cluvia/commit/72436fa34a2aca6af1fac9e7aaa7c5a7af7e759d))
+* **inspector:** trace a Service to its endpoints and backend pods ([#62](https://github.com/Eliitme/Cluvia/issues/62)) ([6d136bd](https://github.com/Eliitme/Cluvia/commit/6d136bd7b7c40b7f11bd8fe2ad53afbba7e2433b))
+* **logs:** choose one container across a workload's log streams ([#60](https://github.com/Eliitme/Cluvia/issues/60)) ([8de5450](https://github.com/Eliitme/Cluvia/commit/8de54506dc23926f38bdc5af4e1896288556010e))
+* **port-forward:** follow a service or deployment across rollouts ([#61](https://github.com/Eliitme/Cluvia/issues/61)) ([1db359f](https://github.com/Eliitme/Cluvia/commit/1db359f8f44adcddc0b4a674bd36e39b1573247e))
+
+
+### Performance
+
+* **logs:** keep log tabs responsive and bounded during multi-pod bursts ([#66](https://github.com/Eliitme/Cluvia/issues/66)) ([5e308fc](https://github.com/Eliitme/Cluvia/commit/5e308fc23c50620710b2d185f218ec5d2d8132a0))
+
 ## [0.3.1](https://github.com/Eliitme/Cluvia/compare/v0.3.0...v0.3.1) (2026-12-13)
 
 
