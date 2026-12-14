@@ -3,7 +3,7 @@ import KubeKit
 
 #if DEBUG
 extension ClusterSession {
-    /// Debug-only deep link used by automated UI checks: `-CluviaNamespace ns -CluviaKind pods -CluviaObject name -CluviaAction logs`.
+    /// Debug-only deep link used by automated UI checks: `-CluviaNamespace ns -CluviaKind pods -CluviaObject name -CluviaAction logs` (`-CluviaFilter` is read by `ResourceBrowserView`).
     func applyLaunchArguments() {
         let defaults = UserDefaults.standard
         guard defaults.string(forKey: "CluviaOpenContext") == contextName else { return }

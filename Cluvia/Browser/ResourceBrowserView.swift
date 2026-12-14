@@ -7,8 +7,17 @@ struct ResourceBrowserView: View {
     let kind: ResourceKind
     /// One store per watched scope (all namespaces, or each selected namespace).
     @State private var stores: [ResourceStore<ResourceTableRow>] = []
-    @State private var filter = ""
+    @State private var filter = Self.initialFilter
     @State private var usage = LiveUsageModel()
+
+    /// Debug-only `-CluviaFilter <query>` pre-fills the filter for automated UI checks.
+    private static var initialFilter: String {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "CluviaFilter") ?? ""
+        #else
+        ""
+        #endif
+    }
 
     private var showsUsage: Bool { session.metricsAvailable && LiveUsageModel.supports(kind) }
 
@@ -34,18 +43,36 @@ struct ResourceBrowserView: View {
             ?? phases.first
     }
 
-    private var visibleRows: [ResourceTableRow] {
-        let all = stores.count == 1 ? stores[0].items : stores.flatMap(\.items)
+    private var allRows: [ResourceTableRow] {
+        stores.count == 1 ? stores[0].items : stores.flatMap(\.items)
+    }
+
+    private func visibleRows(of all: [ResourceTableRow]) -> [ResourceTableRow] {
         let query = RowFilter(filter)
         guard !query.isEmpty else { return all }
         let columns = columns
         return all.filter { query.matches($0, columns: columns) }
     }
 
+    private func summary(total: Int, visible: Int) -> FilterSummary {
+        FilterSummary(kindTitle: kind.title, total: total, visible: visible, query: filter,
+                      namespaces: session.selectedNamespaces.sorted(), namespaced: kind.namespaced)
+    }
+
     var body: some View {
-        let rows = visibleRows
-        split(rows)
+        let all = allRows
+        let rows = visibleRows(of: all)
+        let summary = summary(total: all.count, visible: rows.count)
+        split(rows, summary: summary)
             .searchable(text: $filter, placement: .toolbar, prompt: "Filter (name, label, status:running)")
+            .searchSuggestions {
+                // Shown while the field is empty; Escape clears a filter and restores every row in the scope.
+                if filter.isEmpty {
+                    ForEach(FilterExamples.examples(columns: columns, rows: all, showNamespace: showNamespace), id: \.self) { example in
+                        Text("\(example.query) — \(example.explanation)").searchCompletion(example.query)
+                    }
+                }
+            }
             .toolbar {
                 ToolbarItem {
                     Button { session.createResource(of: kind) } label: { Label("New \(kind.kind)", systemImage: "plus") }
@@ -58,7 +85,7 @@ struct ResourceBrowserView: View {
                         .keyboardShortcut("i", modifiers: [.command, .option])
                 }
             }
-            .navigationSubtitle("\(kind.title) · \(rows.count)")
+            .navigationSubtitle(summary.subtitle)
             .onChange(of: session.selectedObject.map { key in rows.contains { $0.id == key } } ?? false, initial: true) {
                 session.selectionVisible = $1
             }
@@ -85,11 +112,11 @@ struct ResourceBrowserView: View {
     }
 
     /// The table and, for a selected object, its detail panel.
-    private func split(_ rows: [ResourceTableRow]) -> some View {
+    private func split(_ rows: [ResourceTableRow], summary: FilterSummary) -> some View {
         let row = session.selectedObject.flatMap { key in rows.first { $0.id == key } }
         return DetailPanelSplit(showsPanel: session.showInspector && row != nil) {
             table(rows)
-                .overlay { overlay(rowCount: rows.count) }
+                .overlay { overlay(summary) }
                 .safeAreaInset(edge: .bottom, spacing: 0) { phaseBanner }
         } panel: {
             if let row {
@@ -110,15 +137,24 @@ struct ResourceBrowserView: View {
     }
 
     @ViewBuilder
-    private func overlay(rowCount: Int) -> some View {
-        if rowCount == 0, let phase {
-            switch phase {
-            case .connecting:
+    private func overlay(_ summary: FilterSummary) -> some View {
+        if let empty = summary.empty, let phase {
+            switch (phase, empty) {
+            case (.connecting, _):
                 ProgressView()
-            case let .failed(reason):
+            case let (.failed(reason), _):
                 ContentUnavailableView("Cannot List \(kind.title)", systemImage: "lock", description: Text(reason))
-            default:
-                ContentUnavailableView(filter.isEmpty ? "No \(kind.title)" : "No Matches", systemImage: "tray")
+            case let (_, .emptyScope(title, description)):
+                ContentUnavailableView(title, systemImage: "tray", description: Text(description))
+            case let (_, .noMatches(title, description)):
+                ContentUnavailableView {
+                    Label(title, systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text(description)
+                } actions: {
+                    Button("Clear Filter") { filter = "" }
+                        .keyboardShortcut(.cancelAction)
+                }
             }
         }
     }
