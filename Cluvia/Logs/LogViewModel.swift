@@ -18,6 +18,8 @@ final class LogViewModel: Identifiable {
         let namespace: String
         /// Pods with sidecars need an explicit container; multi-pod views use each pod's default.
         var container: String?
+        /// Container names of this pod, so a container picked for a workload is streamed only where it exists.
+        var available: [String] = []
     }
 
     let id = UUID()
@@ -64,6 +66,8 @@ final class LogViewModel: Identifiable {
     @ObservationIgnored private let inbox = OSAllocatedUnfairLock<[LogEntry]>(initialState: [])
 
     var isMultiPod: Bool { sources.count > 1 }
+    /// A workload's pods; an empty `container` then means each pod's default container.
+    var isGroup: Bool { groupTitle != nil }
     /// Pod names by source index for the `pod │ ` prefix; nil for a single pod.
     var podNames: [String]? { isMultiPod ? sources.map(\.pod) : nil }
 
@@ -72,7 +76,7 @@ final class LogViewModel: Identifiable {
     }
 
     var title: String {
-        if let groupTitle { return groupTitle }
+        if let groupTitle { return container.isEmpty ? groupTitle : "\(groupTitle)/\(container)" }
         return containers.count > 1 ? "\(pod)/\(container)" : pod
     }
 
@@ -90,14 +94,17 @@ final class LogViewModel: Identifiable {
         restart()
     }
 
-    /// Logs of several pods (each pod's default container) merged into one view.
+    /// Logs of several pods merged into one view: each pod's default container, or one container chosen by name.
     init(client: DynamicClient, title: String, pods: [Unstructured]) {
         self.client = client
         pod = title
         namespace = pods.first?.namespace ?? "default"
-        sources = pods.map { Source(pod: $0.name, namespace: $0.namespace ?? "default", container: $0.defaultContainerName) }
+        sources = pods.map {
+            Source(pod: $0.name, namespace: $0.namespace ?? "default", container: $0.defaultContainerName,
+                   available: Self.containers(of: $0).map(\.name))
+        }
         groupTitle = title
-        containers = []
+        containers = Self.containers(across: pods)
         container = ""
         restart()
     }
@@ -123,9 +130,19 @@ final class LogViewModel: Identifiable {
         buffer = LogBuffer()
         resetToken += 1
         status = .streaming
-        let remaining = OSAllocatedUnfairLock(initialState: sources.count)
-        streamTasks = sources.enumerated().map { index, source in
-            let options = LogOptions(container: isMultiPod ? source.container : container, previous: previous, tailLines: tailLines,
+        let plan = Self.plan(sources, choice: container)
+        // Pods without the chosen container say so on their own line, attributed like their logs would be.
+        let missingNote = LogLine(timestamp: nil, text: "[no container \(container) in this pod]")
+        inbox.withLock { pending in pending += plan.missing.map { LogEntry(missingNote, source: $0) } }
+        guard !plan.streams.isEmpty else {
+            status = .failed("No pod of \(pod) has a container named \(container).")
+            flush()
+            return
+        }
+        let remaining = OSAllocatedUnfairLock(initialState: plan.streams.count)
+        streamTasks = plan.streams.map { index, streamContainer in
+            let source = sources[index]
+            let options = LogOptions(container: streamContainer, previous: previous, tailLines: tailLines,
                                      follow: follow, sinceSeconds: sinceSeconds)
             let stream = LogStreamer(client: client).stream(pod: source.pod, namespace: source.namespace, options: options)
             // Several pods: events of one pod are shown inline as lines rather than as the view's state.
