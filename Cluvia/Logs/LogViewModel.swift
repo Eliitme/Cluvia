@@ -45,6 +45,9 @@ final class LogViewModel: Identifiable {
             restart()
         }
     }
+    /// Opens one pod's log stream; the app streams from the cluster, a benchmark can feed lines of its own.
+    typealias StreamOpener = @Sendable (_ pod: String, _ namespace: String, _ options: LogOptions) -> AsyncThrowingStream<LogEvent, Error>
+
     var display = LogDisplayOptions()
     var wrapLines = true
     var search = ""
@@ -54,8 +57,10 @@ final class LogViewModel: Identifiable {
     private(set) var status = Status.streaming
     /// Changes whenever the buffer is replaced rather than appended to, so the view must redraw everything.
     private(set) var resetToken = 0
+    /// Lines never shown because they arrived faster than the view could take them (see `LogInbox`).
+    private(set) var skippedLines = 0
 
-    @ObservationIgnored private let client: DynamicClient
+    @ObservationIgnored private let openStream: StreamOpener
     @ObservationIgnored private var streamTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     /// Identifies the current stream; results from a stream replaced by `restart()` are ignored.
@@ -63,7 +68,10 @@ final class LogViewModel: Identifiable {
     @ObservationIgnored private var adjustingWindow = false
     @ObservationIgnored private var tailBeforeWindow: Int? = 1000
     /// Lines are received (and classified) off the main actor and handed over in batches.
-    @ObservationIgnored private let inbox = OSAllocatedUnfairLock<[LogEntry]>(initialState: [])
+    @ObservationIgnored private let inbox = OSAllocatedUnfairLock(initialState: LogInbox())
+
+    /// Lines received and not yet handed to the view.
+    var pendingLines: Int { inbox.withLock { $0.entries.count } }
 
     var isMultiPod: Bool { sources.count > 1 }
     /// A workload's pods; an empty `container` then means each pod's default container.
@@ -82,7 +90,7 @@ final class LogViewModel: Identifiable {
 
     /// Without a container, opens the one in trouble (see `ContainerHealth.preferredLogContainer`), else the default.
     init(client: DynamicClient, pod: Unstructured, container: String? = nil, previous: Bool = false) {
-        self.client = client
+        openStream = Self.streams(from: client)
         self.pod = pod.name
         namespace = pod.namespace ?? "default"
         sources = [Source(pod: pod.name, namespace: namespace)]
@@ -95,8 +103,8 @@ final class LogViewModel: Identifiable {
     }
 
     /// Logs of several pods merged into one view: each pod's default container, or one container chosen by name.
-    init(client: DynamicClient, title: String, pods: [Unstructured]) {
-        self.client = client
+    init(client: DynamicClient, title: String, pods: [Unstructured], openStream: StreamOpener? = nil) {
+        self.openStream = openStream ?? Self.streams(from: client)
         pod = title
         namespace = pods.first?.namespace ?? "default"
         sources = pods.map {
@@ -109,6 +117,10 @@ final class LogViewModel: Identifiable {
         restart()
     }
 
+    private static func streams(from client: DynamicClient) -> StreamOpener {
+        { pod, namespace, options in LogStreamer(client: client).stream(pod: pod, namespace: namespace, options: options) }
+    }
+
     func stop() {
         streamTasks.forEach { $0.cancel() }
         flushTask?.cancel()
@@ -119,6 +131,7 @@ final class LogViewModel: Identifiable {
     func clear() {
         inbox.withLock { $0.removeAll() }
         buffer.removeAll()
+        skippedLines = 0
         resetToken += 1
     }
 
@@ -128,12 +141,13 @@ final class LogViewModel: Identifiable {
         let current = generation
         inbox.withLock { $0.removeAll() }
         buffer = LogBuffer()
+        skippedLines = 0
         resetToken += 1
         status = .streaming
         let plan = Self.plan(sources, choice: container)
         // Pods without the chosen container say so on their own line, attributed like their logs would be.
         let missingNote = LogLine(timestamp: nil, text: "[no container \(container) in this pod]")
-        inbox.withLock { pending in pending += plan.missing.map { LogEntry(missingNote, source: $0) } }
+        inbox.withLock { pending in pending.append(contentsOf: plan.missing.map { LogEntry(missingNote, source: $0) }) }
         guard !plan.streams.isEmpty else {
             status = .failed("No pod of \(pod) has a container named \(container).")
             flush()
@@ -144,7 +158,7 @@ final class LogViewModel: Identifiable {
             let source = sources[index]
             let options = LogOptions(container: streamContainer, previous: previous, tailLines: tailLines,
                                      follow: follow, sinceSeconds: sinceSeconds)
-            let stream = LogStreamer(client: client).stream(pod: source.pod, namespace: source.namespace, options: options)
+            let stream = openStream(source.pod, source.namespace, options)
             // Several pods: events of one pod are shown inline as lines rather than as the view's state.
             let inline = isMultiPod
             let inbox = inbox
@@ -209,13 +223,12 @@ final class LogViewModel: Identifiable {
     }
 
     private func flush() {
-        let lines = inbox.withLock { pending in
-            defer { pending.removeAll(keepingCapacity: true) }
-            return pending
-        }
+        let (lines, skipped) = inbox.withLock { $0.take() }
+        if skipped > 0 { skippedLines += skipped }
         guard !lines.isEmpty else { return }
         let dropsBefore = buffer.dropped
-        buffer.append(lines)
+        let unseen = buffer.append(lines)
+        if unseen > 0 { skippedLines += unseen }
         if buffer.dropped != dropsBefore { resetToken += 1 }
         if case .reconnecting = status { status = .streaming }
     }

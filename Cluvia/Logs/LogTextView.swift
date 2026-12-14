@@ -102,7 +102,7 @@ struct LogTextView: NSViewRepresentable {
                 state.redrawing = false
                 return redraw(state)
             }
-            textView.textStorage?.setAttributedString(built.value.1)
+            if let storage = textView.textStorage { Self.replaceText(of: storage, with: built.value.1) }
             state.lines = built.value.0
             state.renderedEnd = end
             state.redrawing = false
@@ -112,6 +112,16 @@ struct LogTextView: NSViewRepresentable {
             refreshSearch(state)
             if atBottom { textView.scrollToEndOfDocument(nil) }
         }
+    }
+
+    /// Swaps all text in one edit. Replacing a full storage in place inserts the new attribute runs in front of the
+    /// old ones, moving every old run once per new run: seconds on the main thread for a full buffer. Emptying it
+    /// first makes the insert linear.
+    static func replaceText(of storage: NSTextStorage, with text: NSAttributedString) {
+        storage.beginEditing()
+        storage.deleteCharacters(in: NSRange(location: 0, length: storage.length))
+        storage.append(text)
+        storage.endEditing()
     }
 
     /// Renders and appends lines received since the last update.
