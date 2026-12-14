@@ -144,18 +144,20 @@ public struct DynamicClient: Sendable {
     }
 
     /// Server-side apply of a full manifest (YAML or JSON). `force` takes ownership of conflicting fields;
-    /// `dryRun` runs admission and defaulting and returns the result without persisting it.
+    /// `dryRun` runs admission and defaulting and returns the result without persisting it. The server's warnings
+    /// (Pod Security Admission in `warn` mode, deprecated APIs, admission webhooks) come back with the object.
     public func apply(
         _ gvr: GroupVersionResource, name: String, namespace: String? = nil, manifest: Data,
         force: Bool = false, dryRun: Bool = false
-    ) async throws -> Unstructured {
+    ) async throws -> (object: Unstructured, warnings: [APIWarning]) {
         var query = [fieldManagerItem]
         if force { query.append(URLQueryItem(name: "force", value: "true")) }
         if dryRun { query.append(URLQueryItem(name: "dryRun", value: "All")) }
-        return try await object(KubeRequest(
+        let (data, response) = try await transport.data(KubeRequest(
             method: "PATCH", path: gvr.path(namespace: namespace, name: name),
             query: query, body: manifest, contentType: PatchType.apply.rawValue
         ))
+        return (Unstructured(try JSONValue.parse(data)), response.apiWarnings)
     }
 
     /// Watch stream of raw JSON events starting after `resourceVersion`. Cancelling the consumer closes the stream.

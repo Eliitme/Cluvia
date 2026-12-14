@@ -16,7 +16,8 @@ public enum ApplyError: Error, LocalizedError, Sendable {
 }
 
 public enum ApplyOutcome: Sendable {
-    case applied(Unstructured)
+    /// The server accepted the manifest; `warnings` are what it reported while doing so.
+    case applied(Unstructured, warnings: [APIWarning])
     /// Another field manager owns fields this manifest changes; re-apply with `force` to take them over.
     case conflicts([KubeAPIError.Cause])
 }
@@ -74,9 +75,10 @@ public struct ResourceApplier: Sendable {
         let namespace = info.namespaced ? (manifest[path: "metadata", "namespace"]?.stringValue ?? defaultNamespace) : nil
         if info.namespaced, namespace == nil { throw ApplyError.missingField("metadata.namespace") }
         do {
-            return .applied(try await client.apply(
+            let (object, warnings) = try await client.apply(
                 info.gvr, name: name, namespace: namespace, manifest: try Unstructured(manifest).data(), force: force, dryRun: dryRun
-            ))
+            )
+            return .applied(object, warnings: warnings)
         } catch let error as KubeAPIError where error.statusCode == 409 && !error.causes.isEmpty {
             return .conflicts(error.causes)
         }

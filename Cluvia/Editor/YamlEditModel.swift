@@ -8,8 +8,11 @@ final class YamlEditModel: Identifiable {
     enum Outcome {
         case none
         case diff([LineDiff.Line?])
-        /// Dry run succeeded; lines show how the stored object would change (server defaults included).
-        case preview([LineDiff.Line?])
+        /// Dry run succeeded; lines show how the stored object would change (server defaults included), with the
+        /// warnings the server returned (Pod Security Admission in `warn` mode, deprecated APIs, webhooks).
+        case preview([LineDiff.Line?], warnings: [APIWarning])
+        /// The change was saved, but the server returned warnings; the sheet stays open so they are read.
+        case appliedWithWarnings([APIWarning])
         case conflicts([KubeAPIError.Cause])
         case failed(String)
     }
@@ -44,6 +47,9 @@ final class YamlEditModel: Identifiable {
 
     var isModified: Bool { text != original }
 
+    /// Set once an apply reached the cluster; the sheet then offers Done, not Cancel, whatever is shown afterwards.
+    private(set) var isSaved = false
+
     func showDiff() {
         outcome = .diff(LineDiff.hunks(LineDiff.lines(from: original, to: text)))
     }
@@ -52,7 +58,7 @@ final class YamlEditModel: Identifiable {
         await run(dryRun: true, force: false)
     }
 
-    /// Returns true when the change was persisted.
+    /// Returns true when the change was persisted and nothing is left to show (no warnings, no follow-up error).
     func apply(force: Bool) async -> Bool {
         await run(dryRun: false, force: force)
     }
@@ -73,17 +79,23 @@ final class YamlEditModel: Identifiable {
                 }
             }
             switch try await applier.apply(yaml: yaml, defaultNamespace: defaultNamespace, dryRun: dryRun, force: force) {
-            case let .applied(object):
+            case let .applied(object, warnings):
                 if dryRun {
                     // Compare without server bookkeeping that always changes, and with Secret values shown as edited.
                     let shown = editsSecret ? secretState.map { SecretDataCodec.displayed(object.json, state: $0) } ?? object.json : object.json
                     let result = try YAMLRenderer.yaml(ResourceApplier.prepared(shown))
                     let before = (try? YAMLRenderer.yaml(ResourceApplier.prepared(ResourceApplier.manifest(fromYAML: original)))) ?? ""
-                    outcome = .preview(LineDiff.hunks(LineDiff.lines(from: before, to: result)))
+                    outcome = .preview(LineDiff.hunks(LineDiff.lines(from: before, to: result)), warnings: warnings)
                     return false
                 }
+                isSaved = true
                 if editsSecret, removeLastApplied, SecretDataCodec.isSecret(object.json), let failure = await dropLastApplied(from: object) {
-                    outcome = .failed("Applied, but the last-applied-configuration annotation was not removed: \(failure)")
+                    let notes = warnings.map { "\nWarning: \($0.text)" }.joined()
+                    outcome = .failed("Applied, but the last-applied-configuration annotation was not removed: \(failure)\(notes)")
+                    return false
+                }
+                if !warnings.isEmpty {
+                    outcome = .appliedWithWarnings(warnings)
                     return false
                 }
                 return true
