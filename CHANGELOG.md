@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Eliitme/Cluvia/compare/v0.3.0...v0.3.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* keep the test host away from the user's clusters ([#53](https://github.com/Eliitme/Cluvia/issues/53)) ([96ef875](https://github.com/Eliitme/Cluvia/commit/96ef8759f5f726454d3fc25d98d620eb94573cd4))
+
 ## [0.3.0](https://github.com/Eliitme/Cluvia/compare/v0.2.0...v0.3.0) (2026-10-22)
 
 
