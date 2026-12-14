@@ -25,7 +25,7 @@ Status values: **design** (specification or prototype review), **planned** (sche
 
 | Issue | Status | Measurable outcome | Depends on |
 |---|---|---|---|
-| [#37](https://github.com/Eliitme/Cluvia/issues/37) License decision | design | Recorded maintainer decision with the follow-up edits listed | |
+| [#37](https://github.com/Eliitme/Cluvia/issues/37) License decision | done | Recorded maintainer decision with the follow-up edits listed | |
 | [#38](https://github.com/Eliitme/Cluvia/issues/38) README and onboarding | in progress | A new user installs and connects to a kind cluster with the documented steps | |
 | [#39](https://github.com/Eliitme/Cluvia/issues/39) Contributor onboarding | in progress | An outside contributor builds, tests and opens a pull request from the guide; at least three `good first issue` items open | #37 for license wording |
 | [#40](https://github.com/Eliitme/Cluvia/issues/40) Security policy and credential handling | in progress | Supported versions and credential handling documented; redaction and file-permission regression tests in CI | |
