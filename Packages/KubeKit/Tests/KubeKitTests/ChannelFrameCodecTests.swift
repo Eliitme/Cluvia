@@ -49,4 +49,21 @@ struct ServiceTargetResolverTests {
         let picked = ServiceTargetResolver.pick(portName: nil, slices: slices)
         #expect(picked?.pod == "db-0" && picked?.port == 5432)
     }
+
+    @Test func deploymentForwardSkipsUnreadyAndTerminatingPods() throws {
+        func pod(_ name: String, ready: Bool, deleting: Bool = false) -> Unstructured {
+            var metadata: [String: JSONValue] = ["name": .string(name)]
+            if deleting { metadata["deletionTimestamp"] = .string("2026-12-14T02:00:00Z") }
+            return Unstructured(.object([
+                "metadata": .object(metadata),
+                "status": .object(["conditions": .array([.object(["type": .string("Ready"), "status": .string(ready ? "True" : "False")])])]),
+            ]))
+        }
+        // A pod draining during a rollout can still report Ready; the replacement is the one to use.
+        let pods = [pod("old", ready: true, deleting: true), pod("starting", ready: false), pod("new", ready: true)]
+        #expect(ServiceTargetResolver.pickReady(pods) == "new")
+        #expect(ServiceTargetResolver.pickReady([pod("starting", ready: false)]) == nil)
+        #expect(PortForwardError.noReadyPods(deployment: "web").isNoReadyPod)
+        #expect(!PortForwardError.servicePortNotFound(service: "web", port: 80).isNoReadyPod)
+    }
 }

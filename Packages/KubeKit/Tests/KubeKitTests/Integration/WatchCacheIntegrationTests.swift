@@ -15,10 +15,14 @@ struct WatchCacheIntegrationTests {
         do {
             _ = try await client.get(.namespaces, name: namespace)
         } catch let error as KubeAPIError where error.statusCode == 404 {
-            _ = try await client.create(.namespaces, object: Unstructured(.object([
-                "apiVersion": .string("v1"), "kind": .string("Namespace"),
-                "metadata": .object(["name": .string(namespace)]),
-            ])))
+            do {
+                _ = try await client.create(.namespaces, object: Unstructured(.object([
+                    "apiVersion": .string("v1"), "kind": .string("Namespace"),
+                    "metadata": .object(["name": .string(namespace)]),
+                ])))
+            } catch let error as KubeAPIError where error.statusCode == 409 {
+                // Suites run in parallel; another one created it first.
+            }
         }
     }
 

@@ -54,7 +54,7 @@ struct ResourceActionTests {
 
     @Test func actionsMatchKinds() {
         #expect(ResourceAction.available(for: Self.kind("Pod")) == [.logs, .shell, .portForward, .edit, .delete])
-        #expect(ResourceAction.available(for: Self.kind("Deployment")) == [.logs, .edit, .scale, .restart, .rolloutHistory, .pause, .resume, .delete])
+        #expect(ResourceAction.available(for: Self.kind("Deployment")) == [.logs, .portForward, .edit, .scale, .restart, .rolloutHistory, .pause, .resume, .delete])
         let service = Unstructured(.object(["spec": .object(["selector": .object(["app": .string("web"), "tier": .string("fe")])])]))
         #expect(ResourceActions.podSelector(of: service) == "app=web,tier=fe")
         let deployment = Unstructured(.object(["spec": .object(["selector": .object(["matchLabels": .object(["app": .string("web")])])])]))

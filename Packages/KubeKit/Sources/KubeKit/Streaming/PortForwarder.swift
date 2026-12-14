@@ -2,12 +2,22 @@ import Foundation
 import Network
 import os
 
-/// Forwards a local TCP port on 127.0.0.1 to a pod (or a ready pod behind a service) inside this process.
-/// Each accepted connection gets its own `pods/portforward` WebSocket, so concurrent connections are independent.
+/// Forwards a local TCP port on 127.0.0.1 to a pod (or a ready pod behind a service or deployment) inside this
+/// process. Each accepted connection gets its own `pods/portforward` WebSocket, so concurrent connections are
+/// independent. For a service or deployment, a connection whose pod has gone (a rollout replaced it) is sent to a
+/// ready replacement, waiting up to `readyWait` while none is ready.
 public actor PortForwarder {
     public enum Target: Sendable, Hashable {
         case pod(String)
         case service(String)
+        case deployment(String)
+    }
+
+    /// Where connections currently go, for display.
+    public enum Status: Sendable, Equatable {
+        case forwarding(pod: String)
+        /// No ready pod to send connections to; the reason says why. Connections wait meanwhile.
+        case waiting(String)
     }
 
     public nonisolated let namespace: String
@@ -17,22 +27,30 @@ public actor PortForwarder {
 
     /// How long a service's resolved pod is reused before asking the API server again.
     static let targetCacheLifetime: Duration = .seconds(30)
+    /// How long a connection waits for a ready pod (a rollout with no ready replica yet) before giving up.
+    static let readyWait: Duration = .seconds(30)
+    static let retryDelay: Duration = .seconds(1)
 
     private let client: DynamicClient
     private let onError: @Sendable (String) -> Void
+    private let onStatus: @Sendable (Status) -> Void
+    private var lastStatus: Status?
     private let queue = DispatchQueue(label: "app.cluvia.port-forward")
     private var listener: NWListener?
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var cachedTarget: (pod: String, port: Int, at: ContinuousClock.Instant)?
 
-    /// `onError` receives failures of individual forwarded connections (pod gone, nothing listening, refused).
+    /// `onError` receives failures of individual forwarded connections (pod gone, nothing listening, refused);
+    /// `onStatus` receives the pod connections go to, or why they are waiting, whenever that changes.
     public init(client: DynamicClient, namespace: String, target: Target, remotePort: Int,
-                onError: @escaping @Sendable (String) -> Void = { _ in }) {
+                onError: @escaping @Sendable (String) -> Void = { _ in },
+                onStatus: @escaping @Sendable (Status) -> Void = { _ in }) {
         self.client = client
         self.namespace = namespace
         self.target = target
         self.remotePort = remotePort
         self.onError = onError
+        self.onStatus = onStatus
     }
 
     /// Starts listening; `localPort` nil or 0 picks a free port. Returns the bound port.
@@ -103,30 +121,84 @@ public actor PortForwarder {
         switch target {
         case let .pod(name):
             return (name, remotePort)
-        case let .service(name):
+        case .service, .deployment:
             if let cached = cachedTarget, ContinuousClock.now - cached.at < Self.targetCacheLifetime {
                 return (cached.pod, cached.port)
             }
-            let resolved = try await ServiceTargetResolver.resolve(client: client, namespace: namespace, service: name, port: remotePort)
+            let resolved: (pod: String, port: Int) = switch target {
+            case let .service(name):
+                try await ServiceTargetResolver.resolve(client: client, namespace: namespace, service: name, port: remotePort)
+            case let .deployment(name):
+                (try await ServiceTargetResolver.readyPod(client: client, namespace: namespace, deployment: name), remotePort)
+            case let .pod(name):
+                (name, remotePort)
+            }
             cachedTarget = (resolved.pod, resolved.port, .now)
             return resolved
         }
     }
 
+    private func report(_ status: Status) {
+        guard status != lastStatus else { return }
+        lastStatus = status
+        onStatus(status)
+    }
+
+    /// Opens the pod's port-forward stream and waits for its first frame, before any client bytes are read. The
+    /// server answers a pod that no longer exists only once the stream is used, so this is where a replaced pod
+    /// shows up; for a service or deployment the target is then resolved again, as is a moment with no ready pod.
+    private func openUpstream() async throws -> (URLSessionWebSocketTask, URLSessionWebSocketTask.Message) {
+        let deadline = ContinuousClock.now + Self.readyWait
+        let follows = if case .pod = target { false } else { true }
+        while true {
+            // Stopping the forward ends a connection that is still waiting.
+            guard listener != nil, !Task.isCancelled else { throw CancellationError() }
+            let pod: String, port: Int
+            do {
+                (pod, port) = try await resolveTarget()
+            } catch let error as PortForwardError where error.isNoReadyPod && ContinuousClock.now < deadline {
+                report(.waiting(error.localizedDescription))
+                try await Task.sleep(for: Self.retryDelay)
+                continue
+            }
+            let socket = try await client.transport.webSocket(
+                path: GroupVersionResource.pods.path(namespace: namespace, name: pod, subresource: "portforward"),
+                query: [URLQueryItem(name: "ports", value: String(port))],
+                protocols: ["v4.channel.k8s.io"]
+            )
+            do {
+                let first = try await socket.receive()
+                report(.forwarding(pod: pod))
+                return (socket, first)
+            } catch {
+                socket.cancel(with: .normalClosure, reason: nil)
+                cachedTarget = nil
+                guard follows, ContinuousClock.now < deadline else { throw error }
+                report(.waiting("Pod \(pod) is gone; looking for a ready replacement"))
+                try await Task.sleep(for: Self.retryDelay)
+            }
+        }
+    }
+
     private func bridge(_ connection: NWConnection) async throws {
-        let (pod, port) = try await resolveTarget()
-        let socket = try await client.transport.webSocket(
-            path: GroupVersionResource.pods.path(namespace: namespace, name: pod, subresource: "portforward"),
-            query: [URLQueryItem(name: "ports", value: String(port))],
-            protocols: ["v4.channel.k8s.io"]
-        )
+        let (socket, first) = try await openUpstream()
         defer { socket.cancel(with: .normalClosure, reason: nil) }
 
         let downstream = Task {
             // Closing the local connection also ends the upstream loop below, whatever ends this one.
             defer { connection.cancel() }
             var preambleSeen: Set<UInt8> = []
-            while let message = try? await socket.receive() {
+            var pending: URLSessionWebSocketTask.Message? = first
+            while true {
+                let message: URLSessionWebSocketTask.Message
+                if let next = pending {
+                    message = next
+                    pending = nil
+                } else if let next = try? await socket.receive() {
+                    message = next
+                } else {
+                    break
+                }
                 guard case let .data(frame) = message, let (channel, payload) = ChannelFrameCodec.decode(frame) else { continue }
                 // The first message on each channel only echoes the port number.
                 if preambleSeen.insert(channel).inserted, ChannelFrameCodec.portPreamble(payload) != nil { continue }

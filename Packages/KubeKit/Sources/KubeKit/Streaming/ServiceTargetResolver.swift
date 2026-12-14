@@ -3,12 +3,22 @@ import Foundation
 public enum PortForwardError: Error, LocalizedError, Sendable {
     case servicePortNotFound(service: String, port: Int)
     case noReadyEndpoints(service: String)
+    case noReadyPods(deployment: String)
     case remote(String)
+
+    /// Nothing to connect to right now; a rollout may bring a ready pod shortly.
+    var isNoReadyPod: Bool {
+        switch self {
+        case .noReadyEndpoints, .noReadyPods: true
+        default: false
+        }
+    }
 
     public var errorDescription: String? {
         switch self {
         case let .servicePortNotFound(service, port): "Service \(service) has no port \(port)"
         case let .noReadyEndpoints(service): "Service \(service) has no ready pods"
+        case let .noReadyPods(deployment): "Deployment \(deployment) has no ready pods"
         case let .remote(message): message
         }
     }
@@ -33,6 +43,27 @@ enum ServiceTargetResolver {
             throw PortForwardError.noReadyEndpoints(service: service)
         }
         return target
+    }
+
+    /// A ready pod of a deployment, chosen through its label selector. Pods being deleted are skipped: during a
+    /// rollout they may still report Ready while they drain.
+    static func readyPod(client: DynamicClient, namespace: String, deployment: String) async throws -> String {
+        let object = try await client.get(DeploymentRollout.deployments, name: deployment, namespace: namespace)
+        let labels = object.json[path: "spec", "selector", "matchLabels"]?.objectValue ?? [:]
+        let selector = labels.compactMap { key, value in value.stringValue.map { "\(key)=\($0)" } }.sorted().joined(separator: ",")
+        guard !selector.isEmpty else { throw PortForwardError.noReadyPods(deployment: deployment) }
+        let pods = try await client.list(.pods, namespace: namespace, options: ListOptions(labelSelector: selector)).items
+        guard let pod = pickReady(pods) else { throw PortForwardError.noReadyPods(deployment: deployment) }
+        return pod
+    }
+
+    static func pickReady(_ pods: [Unstructured]) -> String? {
+        pods.first { pod in
+            pod.json[path: "metadata", "deletionTimestamp"] == nil
+                && (pod.json[path: "status", "conditions"]?.arrayValue ?? []).contains {
+                    $0["type"]?.stringValue == "Ready" && $0["status"]?.stringValue == "True"
+                }
+        }?.name
     }
 
     /// First ready pod endpoint and its port number for the service port named `portName`.

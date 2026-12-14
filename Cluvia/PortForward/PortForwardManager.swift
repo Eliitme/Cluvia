@@ -14,12 +14,22 @@ final class PortForwardManager {
         let forwarder: PortForwarder
         /// Most recent failure of a forwarded connection (pod gone, nothing listening on the port).
         var lastError: String?
+        /// The pod connections go to, or why they wait for one. Nil until the first connection.
+        var status: PortForwarder.Status?
 
         var title: String {
             switch target {
             case let .pod(name): "pod/\(name):\(remotePort)"
             case let .service(name): "svc/\(name):\(remotePort)"
+            case let .deployment(name): "deploy/\(name):\(remotePort)"
             }
+        }
+
+        /// The pod behind a service or deployment; a pod target names itself in the title already.
+        var resolvedPod: String? {
+            guard case let .forwarding(pod)? = status else { return nil }
+            if case .pod = target { return nil }
+            return pod
         }
 
         var url: URL { URL(string: "http://127.0.0.1:\(localPort)")! }
@@ -34,6 +44,8 @@ final class PortForwardManager {
         let id = UUID()
         let forwarder = PortForwarder(client: client, namespace: namespace, target: target, remotePort: remotePort) { [weak self] message in
             Task { @MainActor in self?.record(message, for: id) }
+        } onStatus: { [weak self] status in
+            Task { @MainActor in self?.record(status, for: id) }
         }
         let startedIn = generation
         do {
@@ -64,6 +76,13 @@ final class PortForwardManager {
     private func record(_ message: String, for id: UUID) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[index].lastError = message
+    }
+
+    private func record(_ status: PortForwarder.Status, for id: UUID) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[index].status = status
+        // A connection that reached a pod again supersedes an earlier failure.
+        if case .forwarding = status { entries[index].lastError = nil }
     }
 
     func open(_ entry: Entry) {

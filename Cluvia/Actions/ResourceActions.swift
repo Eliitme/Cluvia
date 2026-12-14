@@ -62,7 +62,7 @@ enum ResourceAction: String, CaseIterable, Identifiable {
         var actions: [ResourceAction] = []
         if core, kind.kind == "Pod" { actions += [.logs, .shell] }
         if Self.hasPodSelector(kind) { actions.append(.logs) }
-        if core, ["Pod", "Service"].contains(kind.kind) { actions.append(.portForward) }
+        if core && ["Pod", "Service"].contains(kind.kind) || apps && kind.kind == "Deployment" { actions.append(.portForward) }
         actions.append(.edit)
         if apps, ["Deployment", "StatefulSet", "ReplicaSet"].contains(kind.kind) { actions.append(.scale) }
         if apps, ["Deployment", "StatefulSet", "DaemonSet"].contains(kind.kind) { actions.append(.restart) }
