@@ -69,7 +69,7 @@ struct LogsAndApplyIntegrationTests {
 
         // Dry run reports the conflict or the would-be result, and never persists.
         let dry = try await applier.apply(yaml: edited, defaultNamespace: nil, dryRun: true, force: true)
-        guard case let .applied(preview) = dry else { return #expect(Bool(false), "forced dry run must not conflict") }
+        guard case let .applied(preview, _) = dry else { return #expect(Bool(false), "forced dry run must not conflict") }
         #expect(preview.json[path: "spec", "replicas"]?.intValue == target)
         #expect(try await client.get(Self.deployments, name: name, namespace: Self.namespace).json[path: "spec", "replicas"]
             == live.json[path: "spec", "replicas"])
@@ -80,6 +80,39 @@ struct LogsAndApplyIntegrationTests {
         _ = try await applier.apply(yaml: edited, defaultNamespace: nil, dryRun: false, force: true)
         let persisted = try await client.get(Self.deployments, name: name, namespace: Self.namespace)
         #expect(persisted.json[path: "spec", "replicas"]?.intValue == target)
+    }
+
+    /// A namespace with Pod Security Admission in `warn` mode accepts a privileged workload but says why it would
+    /// be rejected under `restricted`; a dry run is where the user needs to read that.
+    @Test func dryRunReturnsPodSecurityWarnings() async throws {
+        let client = try WatchCacheIntegrationTests.client()
+        let namespace = "cluvia-it-psa"
+        let namespaces = GroupVersionResource(group: "", version: "v1", resource: "namespaces")
+        let labeled = #"{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"\#(namespace)","labels":{"pod-security.kubernetes.io/warn":"restricted"}}}"#
+        _ = try await client.apply(namespaces, name: namespace, manifest: Data(labeled.utf8), force: true)
+
+        let deployment = """
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: privileged, namespace: \(namespace)}
+        spec:
+          selector: {matchLabels: {app: privileged}}
+          template:
+            metadata: {labels: {app: privileged}}
+            spec:
+              hostNetwork: true
+              containers: [{name: c, image: "busybox:1.36", securityContext: {privileged: true}}]
+        """
+        let applier = ResourceApplier(client: client, catalog: try await APIDiscovery(transport: client.transport).catalog())
+        let outcome = try await applier.apply(yaml: deployment, defaultNamespace: nil, dryRun: true, force: false)
+        let persisted = try? await client.get(Self.deployments, name: "privileged", namespace: namespace)
+        try? await client.delete(namespaces, name: namespace)
+        #expect(persisted == nil, "dry run persisted nothing")
+        guard case let .applied(_, warnings) = outcome else { return #expect(Bool(false), "dry run must be accepted in warn mode") }
+        let text = warnings.map(\.text).joined(separator: "\n")
+        #expect(text.contains("would violate PodSecurity"))
+        #expect(text.contains("hostNetwork=true"))
+        #expect(text.contains(#"container "c" must not set securityContext.privileged=true"#))
     }
 
     /// Rotating a Secret created by client-side apply: the old value lives on in last-applied-configuration until

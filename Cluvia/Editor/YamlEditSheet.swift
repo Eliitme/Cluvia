@@ -42,7 +42,11 @@ struct YamlEditSheet: View {
                 Divider()
             }
             HStack {
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                if model.isSaved {
+                    Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                } else {
+                    Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                }
                 Spacer()
                 Button("Diff") { model.showDiff() }.disabled(!model.isModified)
                 Button("Dry Run") { Task { await model.dryRun() } }.disabled(model.busy || model.concealed)
@@ -69,8 +73,16 @@ struct YamlEditSheet: View {
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity).padding()
         case let .diff(lines):
             DiffListView(lines: lines, emptyText: "No changes")
-        case let .preview(lines):
-            DiffListView(lines: lines, emptyText: "Dry run succeeded: the stored object would not change")
+        case let .preview(lines, warnings):
+            VStack(spacing: 0) {
+                if !warnings.isEmpty {
+                    APIWarningList(title: "Dry run succeeded with warnings from the API server", warnings: warnings)
+                    Divider()
+                }
+                DiffListView(lines: lines, emptyText: "Dry run succeeded: the stored object would not change")
+            }
+        case let .appliedWithWarnings(warnings):
+            APIWarningList(title: "Applied. The API server returned warnings", warnings: warnings)
         case let .conflicts(causes):
             VStack(alignment: .leading, spacing: 6) {
                 Label("Other field managers own fields this change modifies", systemImage: "exclamationmark.triangle")
@@ -114,6 +126,26 @@ private struct SecretEditFooter: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+}
+
+/// Warnings the API server attached to a dry run or apply, e.g. which Pod Security rules the change would violate.
+private struct APIWarningList: View {
+    let title: String
+    let warnings: [APIWarning]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(title, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout.weight(.semibold))
+                ForEach(warnings, id: \.self) { warning in
+                    Text(warning.text).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+        }
+        .frame(maxHeight: 160)
     }
 }
 

@@ -75,7 +75,7 @@ names the test suites that cover it. Integration tests run against a real kind c
 | Filters (`name`, `label=value`, `status:running`) | | `RowFilterTests` |
 | Pod and workload logs | `pods/log` RBAC | `LogsAndApplyIntegrationTests`, `LogFilterAndFormatTests` |
 | Shell and port-forward without `kubectl` | `pods/exec`, `pods/portforward` RBAC | `ExecAndPortForwardIntegrationTests` |
-| Edit YAML with dry run and server-side apply | `patch` RBAC | `LogsAndApplyIntegrationTests` |
+| Edit YAML with dry run and server-side apply; API server warnings (Pod Security, deprecations) shown | `patch` RBAC | `LogsAndApplyIntegrationTests`, `APIWarningAndUserAgentTests` |
 | Scale and restart | `patch` RBAC | manual |
 | Rollout history, rollback, pause and resume; trigger a CronJob | `patch` RBAC; `create` on Jobs to trigger | `RolloutIntegrationTests`, `RolloutAndCronJobTests` |
 | Delete and force delete | `delete` RBAC; `patch` to remove finalizers | `ForceDeleteIntegrationTests`, `DeleteOptionsTests` |
