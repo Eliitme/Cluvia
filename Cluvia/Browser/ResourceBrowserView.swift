@@ -7,6 +7,8 @@ struct ResourceBrowserView: View {
     let kind: ResourceKind
     /// One store per watched scope (all namespaces, or each selected namespace).
     @State private var stores: [ResourceStore<ResourceTableRow>] = []
+    /// The scope of each store, in the same order.
+    @State private var storeScopes: [String?] = []
     @State private var filter = Self.initialFilter
     @State private var usage = LiveUsageModel()
 
@@ -41,6 +43,11 @@ struct ResourceBrowserView: View {
             ?? phases.first { if case .reconnecting = $0 { true } else { false } }
             ?? phases.first { $0 == .connecting }
             ?? phases.first
+    }
+
+    /// Per-scope state, so one failing or reconnecting namespace is named rather than folded into the others.
+    private var health: ScopeHealth {
+        ScopeHealth(zip(storeScopes, stores).map { (namespace: $0, phase: $1.phase) })
     }
 
     private var allRows: [ResourceTableRow] {
@@ -105,6 +112,7 @@ struct ResourceBrowserView: View {
                 guard let registry = session.registry else { return }
                 let scopes = scopes
                 stores = scopes.map { registry.acquire(kind.gvr, namespace: $0) }
+                storeScopes = scopes
                 defer { scopes.forEach { registry.release(kind.gvr, namespace: $0) } }
                 // Holds the watches until the view goes away or the scopes change.
                 try? await Task.sleep(for: .seconds(1_000_000_000))
@@ -115,9 +123,10 @@ struct ResourceBrowserView: View {
     private func split(_ rows: [ResourceTableRow], summary: FilterSummary) -> some View {
         let row = session.selectedObject.flatMap { key in rows.first { $0.id == key } }
         return DetailPanelSplit(showsPanel: session.showInspector && row != nil) {
-            table(rows)
+            let health = health
+            table(rows, staleNamespaces: health.staleNamespaces)
                 .overlay { overlay(summary) }
-                .safeAreaInset(edge: .bottom, spacing: 0) { phaseBanner }
+                .safeAreaInset(edge: .bottom, spacing: 0) { phaseBanner(health) }
         } panel: {
             if let row {
                 ResourceDetailView(session: session, kind: kind, row: row)
@@ -126,13 +135,13 @@ struct ResourceBrowserView: View {
         }
     }
 
-    private func table(_ rows: [ResourceTableRow]) -> ResourceTableView {
+    private func table(_ rows: [ResourceTableRow], staleNamespaces: Set<String>) -> ResourceTableView {
         let extras = showsUsage ? usage.extras(for: kind) : TableExtras.none
         return ResourceTableView(
             columns: columns, rows: rows, showNamespace: showNamespace, selection: $session.selectedObject,
             actions: ResourceAction.available(for: kind), onAction: { action, row in
                 session.request(action, kind: kind, key: row.id)
-            }, extras: extras
+            }, extras: extras, staleNamespaces: staleNamespaces
         )
     }
 
@@ -160,17 +169,22 @@ struct ResourceBrowserView: View {
     }
 
     @ViewBuilder
-    private var phaseBanner: some View {
+    private func phaseBanner(_ health: ScopeHealth) -> some View {
         // A failed sign-in is why every watch is reconnecting; say that once, with a way to sign in.
         if session.authFailure != nil {
             AuthExpiredBanner(session: session)
-        } else if case let .reconnecting(reason)? = phase {
-            Label("Reconnecting — showing last known state. \(reason)", systemImage: "wifi.exclamationmark")
-                .font(.callout)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
-                .background(.orange.opacity(0.15))
+        } else if !health.notices.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(health.notices, id: \.self) { notice in
+                    Label(notice.text, systemImage: notice.kind == .stale ? "clock.arrow.circlepath" : "xmark.octagon")
+                        .lineLimit(1)
+                        .help(notice.text)
+                }
+            }
+            .font(.callout)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(6)
+            .background(.orange.opacity(0.15))
         }
     }
 }

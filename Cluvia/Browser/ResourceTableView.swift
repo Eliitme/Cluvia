@@ -14,6 +14,8 @@ struct ResourceTableView: NSViewRepresentable {
     var onAction: (ResourceAction, ResourceTableRow) -> Void = { _, _ in }
     /// Client-computed columns appended after the server's (e.g. live CPU and memory).
     var extras = TableExtras.none
+    /// Namespaces whose rows are last known state; their Namespace cells say "(stale)".
+    var staleNamespaces: Set<String> = []
 
     func makeCoordinator() -> ResourceTableCoordinator {
         ResourceTableCoordinator(selection: $selection)
@@ -47,7 +49,8 @@ struct ResourceTableView: NSViewRepresentable {
         context.coordinator.selection = $selection
         context.coordinator.actions = actions
         context.coordinator.onAction = onAction
-        context.coordinator.update(columns: columns, rows: rows, showNamespace: showNamespace, extras: extras, selected: selection)
+        context.coordinator.update(columns: columns, rows: rows, showNamespace: showNamespace, extras: extras,
+                                    staleNamespaces: staleNamespaces, selected: selection)
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: ResourceTableCoordinator) {
