@@ -10,6 +10,10 @@ struct LogView: View {
             HStack(spacing: 10) {
                 if model.containers.count > 1 {
                     Picker("Container", selection: $model.container) {
+                        if model.isGroup {
+                            Text("Default container").tag("")
+                            Divider()
+                        }
                         ForEach(model.containers, id: \.name) { choice in
                             Text(choice.role.map { "\(choice.name) (\($0))" } ?? choice.name).tag(choice.name)
                         }
