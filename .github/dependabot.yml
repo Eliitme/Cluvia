@@ -4,6 +4,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      # Every step of a workflow must run the same CodeQL Action version, so its updates come in one pull request.
+      codeql-action:
+        patterns:
+          - github/codeql-action*
   # Swift packages with remote dependencies (app-level packages are declared in project.yml).
   - package-ecosystem: swift
     directories:
