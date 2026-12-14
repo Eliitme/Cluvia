@@ -68,14 +68,15 @@ extension ClusterSession {
         }
     }
 
-    /// Ports declared by a pod's containers or a service, offered in the forward sheet.
+    /// Ports declared by a pod's or deployment's containers or by a service, offered in the forward sheet.
     func declaredPorts(_ pending: PendingAction) async -> [Int] {
         guard let client, let object = try? await client.get(pending.kind.gvr, name: pending.key.name, namespace: pending.key.namespace) else {
             return []
         }
         let ports: [JSONValue] = pending.kind.kind == "Service"
             ? object.json[path: "spec", "ports"]?.arrayValue ?? []
-            : (object.json[path: "spec", "containers"]?.arrayValue ?? []).flatMap { $0["ports"]?.arrayValue ?? [] }
+            : ((object.json[path: "spec", "containers"] ?? object.json[path: "spec", "template", "spec", "containers"])?.arrayValue ?? [])
+                .flatMap { $0["ports"]?.arrayValue ?? [] }
         // Port-forwarding is TCP only; a port can also be declared once per protocol (e.g. DNS 53).
         let tcp = ports.filter { ($0["protocol"]?.stringValue ?? "TCP") == "TCP" }
         var seen = Set<Int>()
@@ -84,7 +85,11 @@ extension ClusterSession {
 
     func startForward(_ pending: PendingAction, remotePort: Int, localPort: UInt16?) async -> String? {
         guard let client else { return "Not connected" }
-        let target: PortForwarder.Target = pending.kind.kind == "Service" ? .service(pending.key.name) : .pod(pending.key.name)
+        let target: PortForwarder.Target = switch pending.kind.kind {
+        case "Service": .service(pending.key.name)
+        case "Deployment": .deployment(pending.key.name)
+        default: .pod(pending.key.name)
+        }
         let error = await portForwards.start(client: client, namespace: pending.key.namespace ?? "default", target: target,
                                              remotePort: remotePort, localPort: localPort)
         if error == nil { dock.showPortForwards() }

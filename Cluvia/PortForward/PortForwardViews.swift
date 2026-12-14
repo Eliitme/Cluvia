@@ -7,13 +7,22 @@ struct PortForwardListView: View {
     var body: some View {
         if manager.entries.isEmpty {
             ContentUnavailableView("No Port Forwards", systemImage: "arrow.left.arrow.right",
-                                   description: Text("Forward a pod or service port from its context menu or details."))
+                                   description: Text("Forward a pod, service or deployment port from its context menu or details."))
         } else {
             List(manager.entries) { entry in
                 HStack {
                     Image(systemName: "arrow.left.arrow.right").foregroundStyle(.secondary)
                     Text(entry.title).fontWeight(.medium)
                     Text(entry.namespace).foregroundStyle(.secondary)
+                    if case let .waiting(reason)? = entry.status {
+                        Label("Waiting for a ready pod", systemImage: "hourglass")
+                            .foregroundStyle(.orange)
+                            .help(reason)
+                    } else if let pod = entry.resolvedPod {
+                        Label("pod/\(pod)", systemImage: "arrow.turn.down.right")
+                            .foregroundStyle(.secondary)
+                            .help("Connections currently go to this pod")
+                    }
                     if let error = entry.lastError {
                         Label("Last connection failed", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
