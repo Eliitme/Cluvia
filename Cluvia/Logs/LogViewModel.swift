@@ -76,14 +76,17 @@ final class LogViewModel: Identifiable {
         return containers.count > 1 ? "\(pod)/\(container)" : pod
     }
 
-    init(client: DynamicClient, pod: Unstructured, container: String? = nil) {
+    /// Without a container, opens the one in trouble (see `ContainerHealth.preferredLogContainer`), else the default.
+    init(client: DynamicClient, pod: Unstructured, container: String? = nil, previous: Bool = false) {
         self.client = client
         self.pod = pod.name
         namespace = pod.namespace ?? "default"
         sources = [Source(pod: pod.name, namespace: namespace)]
         groupTitle = nil
         containers = Self.containers(of: pod)
-        self.container = container ?? containers.first?.name ?? ""
+        self.container = container ?? ContainerHealth.preferredLogContainer(in: pod.json) ?? pod.defaultContainerName
+            ?? containers.first?.name ?? ""
+        self.previous = previous
         restart()
     }
 
@@ -178,7 +181,10 @@ final class LogViewModel: Identifiable {
     private func finish(error: Error?, generation stream: Int) {
         guard stream == generation else { return }
         flush()
-        if let error {
+        if previous, error is PreviousLogsUnavailable || (error as? KubeAPIError)?.statusCode == 400 {
+            // The kubelet keeps only the instance before the current one, and only until the pod is replaced.
+            status = .failed("No earlier instance of \(container) to show. It has not restarted, or its logs were removed.")
+        } else if let error {
             status = .failed(error.localizedDescription)
         } else if status == .streaming {
             status = .ended("Stream finished")

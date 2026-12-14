@@ -6,7 +6,7 @@ struct KindSpecificSections: View {
     let object: Unstructured
     @Binding var revealSecrets: Bool
     /// Logs or shell for one container of a pod.
-    var onContainerAction: (ResourceAction, String) -> Void = { _, _ in }
+    var onContainerAction: (ContainerRequest) -> Void = { _ in }
 
     var body: some View {
         switch object.kind {
@@ -28,9 +28,17 @@ func jsonText(_ value: JSONValue?) -> String? {
     value.map(\.displayText).flatMap { $0.isEmpty ? nil : $0 }
 }
 
+/// Logs or shell for one container, from the pod inspector.
+struct ContainerRequest: Equatable {
+    let action: ResourceAction
+    let container: String
+    /// Logs of the instance before the last restart.
+    var previous = false
+}
+
 struct PodSection: View {
     let json: JSONValue
-    let onContainerAction: (ResourceAction, String) -> Void
+    let onContainerAction: (ContainerRequest) -> Void
 
     var body: some View {
         DetailSection("Pod") {
@@ -40,32 +48,65 @@ struct PodSection: View {
             DetailRow("QoS Class", value: jsonText(json[path: "status", "qosClass"]))
             DetailRow("Service Account", value: jsonText(json[path: "spec", "serviceAccountName"]))
         }
-        let statuses = json[path: "status", "containerStatuses"]?.arrayValue ?? []
+        let images = Dictionary(
+            ((json[path: "spec", "containers"]?.arrayValue ?? []) + (json[path: "spec", "initContainers"]?.arrayValue ?? []))
+                .compactMap { spec in spec["name"]?.stringValue.map { ($0, spec["image"]?.stringValue ?? "") } },
+            uniquingKeysWith: { first, _ in first }
+        )
         DetailSection("Containers") {
-            ForEach(Array((json[path: "spec", "containers"]?.arrayValue ?? []).enumerated()), id: \.offset) { _, container in
-                let name = container["name"]?.stringValue ?? "?"
-                let status = statuses.first { $0["name"]?.stringValue == name }
-                DetailRow(name) {
-                    Text(container["image"]?.stringValue ?? "").font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                    Text(Self.summary(status)).font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        Button("Logs") { onContainerAction(.logs, name) }
-                        Button("Shell") { onContainerAction(.shell, name) }
-                    }
-                    .buttonStyle(.link)
-                    .font(.caption)
-                }
+            ForEach(ContainerHealth.all(in: json), id: \.name) { health in
+                ContainerRow(health: health, image: images[health.name] ?? "", onContainerAction: onContainerAction)
             }
         }
     }
+}
 
-    static func summary(_ status: JSONValue?) -> String {
-        guard let status else { return "waiting for status" }
-        let state = status["state"]?.objectValue?.keys.first ?? "unknown"
-        let reason = status["state"]?.objectValue?.values.first?["reason"]?.stringValue
-        let ready = status["ready"] == .bool(true) ? "ready" : "not ready"
-        let restarts = status["restartCount"]?.intValue ?? 0
-        return [state + (reason.map { " (\($0))" } ?? ""), ready, "\(restarts) restarts"].joined(separator: " · ")
+/// One container: image, current state, why the previous instance ended, and the logs that explain it.
+private struct ContainerRow: View {
+    let health: ContainerHealth
+    let image: String
+    let onContainerAction: (ContainerRequest) -> Void
+
+    var body: some View {
+        DetailRow(health.isInit ? "\(health.name) (init)" : health.name) {
+            Text(image).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+            Label(health.summary, systemImage: health.needsAttention ? "exclamationmark.triangle.fill" : "circle.fill")
+                .labelStyle(StatusLabelStyle(tint: health.needsAttention ? .orange : (health.ready ? .green : .secondary)))
+                .font(.caption)
+            if let message = health.message {
+                Text(message).font(.caption).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
+            }
+            if let last = health.lastTerminationText() {
+                Text(last).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Logs") { onContainerAction(ContainerRequest(action: .logs, container: health.name)) }
+                    .help(health.currentInstanceEnded ? "Output of the instance that ended" : "Output of the running instance")
+                if health.offersPreviousLogs {
+                    Button("Previous Logs") {
+                        onContainerAction(ContainerRequest(action: .logs, container: health.name, previous: true))
+                    }
+                    .help("Logs of the instance that ended before the last restart")
+                }
+                if health.state == "running" {
+                    Button("Shell") { onContainerAction(ContainerRequest(action: .shell, container: health.name)) }
+                }
+            }
+            .buttonStyle(.link)
+            .font(.caption)
+        }
+    }
+}
+
+/// Small coloured icon in front of secondary text.
+private struct StatusLabelStyle: LabelStyle {
+    let tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon.foregroundStyle(tint).imageScale(.small)
+            configuration.title.foregroundStyle(.secondary)
+        }
     }
 }
 

@@ -10,8 +10,8 @@ struct OverviewView: View {
     var body: some View {
         // What the object is doing comes first; identifiers and bookkeeping last.
         VStack(alignment: .leading, spacing: 16) {
-            KindSpecificSections(object: object, revealSecrets: $revealSecrets) { action, container in
-                session.open(action, pod: object, container: container)
+            KindSpecificSections(object: object, revealSecrets: $revealSecrets) { request in
+                session.open(request, pod: object)
             }
             ConditionsSection(conditions: object.json[path: "status", "conditions"]?.arrayValue ?? [])
             if MetricsChartsSection.supportedKinds.contains(object.kind ?? "") {

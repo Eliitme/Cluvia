@@ -59,11 +59,11 @@ extension ClusterSession {
     }
 
     /// Logs or shell for a specific container (from the pod overview).
-    func open(_ action: ResourceAction, pod: Unstructured, container: String) {
+    func open(_ request: ContainerRequest, pod: Unstructured) {
         guard let client else { return }
-        switch action {
-        case .logs: dock.openLogs(client: client, pod: pod, container: container)
-        case .shell: dock.openShell(transport: client.transport, pod: pod, container: container)
+        switch request.action {
+        case .logs: dock.openLogs(client: client, pod: pod, container: request.container, previous: request.previous)
+        case .shell: dock.openShell(transport: client.transport, pod: pod, container: request.container)
         default: break
         }
     }

@@ -44,6 +44,12 @@ public enum LogEvent: Sendable {
     case ended(String)
 }
 
+/// A `previous` request found no earlier instance whose logs the kubelet still keeps.
+public struct PreviousLogsUnavailable: Error, LocalizedError, Sendable {
+    public let container: String?
+    public var errorDescription: String? { "No earlier instance of \(container ?? "the container") with logs" }
+}
+
 /// Streams a container's logs. While following, a closed stream is resumed with `sinceTime` from the last
 /// line's timestamp and already-seen lines are skipped, so a container restart continues in the same view.
 public struct LogStreamer: Sendable {
@@ -68,8 +74,13 @@ public struct LogStreamer: Sendable {
                             query: Self.query(options, sinceTime: lastTimestamp), accept: "*/*"
                         )
                         let (bytes, _) = try await client.transport.bytes(request)
+                        var first = true
                         for try await raw in bytes.lines {
                             let line = LogLine.parse(raw)
+                            if first, options.previous, Self.isMissingPreviousLogs(line) {
+                                throw PreviousLogsUnavailable(container: options.container)
+                            }
+                            first = false
                             guard resume.accept(line) else { continue }
                             if line.timestamp != nil { lastTimestamp = line.timestamp }
                             continuation.yield(.line(line))
@@ -95,6 +106,12 @@ public struct LogStreamer: Sendable {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// The kubelet answers a `previous` request whose instance it has already removed with 200 and this line in
+    /// place of the logs. It keeps one ended instance per container, so this is common once the current one has ended too.
+    static func isMissingPreviousLogs(_ line: LogLine) -> Bool {
+        line.timestamp == nil && line.text.hasPrefix("unable to retrieve container logs for ")
     }
 
     /// Skips the lines a resumed stream repeats. `sinceTime` has second precision, so after a reconnect the
