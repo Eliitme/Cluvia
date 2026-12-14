@@ -17,7 +17,7 @@ releases.</p>
   <a href="https://github.com/Eliitme/Cluvia/releases"><img src="https://img.shields.io/github/v/release/Eliitme/Cluvia?include_prereleases&label=release" alt="Release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-0F172A?logo=apple" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-2563EB" alt="License: PolyForm Noncommercial 1.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-2563EB" alt="License: GPL-3.0"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/Eliitme/Cluvia"><img src="https://api.scorecard.dev/projects/github.com/Eliitme/Cluvia/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://github.com/sponsors/Eliitme"><img src="https://img.shields.io/github/sponsors/Eliitme?label=sponsors&color=14B8A6" alt="Sponsors"></a>
 </p>
@@ -162,8 +162,8 @@ No. Cluvia talks to the Kubernetes API directly, including logs, shells (exec) a
 plugins referenced by your kubeconfig still need to be installed.
 
 **Is Cluvia free?**
-Yes, for noncommercial use under the [PolyForm Noncommercial License](LICENSE). For commercial use, please
-[get in touch](mailto:levanlong220700@gmail.com).
+Yes. Cluvia is free and open source under the [GNU General Public License v3.0](LICENSE), for personal and
+commercial use alike.
 
 **Does Cluvia send my data anywhere?**
 No. It connects to your clusters (and to Prometheus inside them, through the API server, for usage charts) and,
@@ -208,9 +208,10 @@ Cluvia is built in spare time. If it saves you time, consider supporting its dev
 
 ## License
 
-Cluvia is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): you may use, study, modify
-and share it for any noncommercial purpose. Commercial use requires a separate license; please
-[get in touch](mailto:levanlong220700@gmail.com).
+Copyright © 2026 Lê Văn Long. Cluvia is free software under the [GNU General Public License v3.0](LICENSE)
+(GPL-3.0-only): you may use it for any purpose, study and change it, and share it, including your changes. A
+distributed copy or modified version must be released under the same license with its source code. For terms
+other than the GPL, please [get in touch](mailto:levanlong220700@gmail.com).
 
 Brand assets (logo, icon) in `Brand/` identify the official project; please do not use them for forks or other
 products. The wordmark is set in [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License 1.1).

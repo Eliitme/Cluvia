@@ -2,8 +2,9 @@
 
 Thanks for helping make Cluvia better! Bug reports, ideas, docs fixes and code are all welcome.
 
-By contributing you agree that your contribution is licensed under the project's
-[PolyForm Noncommercial 1.0.0](LICENSE) license, and you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are accepted under the project's [GPL-3.0](LICENSE) license, certified with the
+[Developer Certificate of Origin](https://developercertificate.org/) (see [Sign-off](#sign-off)). By contributing
+you also agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Ways to help
 
@@ -96,11 +97,19 @@ CI (`.github/workflows/ci.yml`) runs the unit tests and the app build on every p
 4. Add or update tests for behavior changes, and make sure the commands above pass.
 5. Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages, e.g.
    `fix: keep the detail header at the top`.
-6. Fill in the pull request template, including screenshots for UI changes.
+6. Sign off every commit (`git commit -s`), as described below.
+7. Fill in the pull request template, including screenshots for UI changes.
 
 Pull requests are squash-merged, and the pull request title becomes the commit message on `main`. The title
 therefore follows Conventional Commits as well, since it decides the version bump and the changelog entry (see
 [Releases](#releases)).
+
+### Sign-off
+
+Each commit carries a `Signed-off-by:` line with your real name and email, which `git commit -s` adds. It
+certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote the change, or
+otherwise have the right to submit it under the project's license. To sign off commits already on a branch:
+`git rebase --signoff main`, then force-push.
 
 ### Review
 
