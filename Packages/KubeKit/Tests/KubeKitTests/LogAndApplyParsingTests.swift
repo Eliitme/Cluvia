@@ -12,6 +12,13 @@ struct LogAndApplyParsingTests {
         #expect(LogLine.parse("").text == "")
     }
 
+    @Test func kubeletNoteForRemovedPreviousInstanceIsRecognised() {
+        #expect(LogStreamer.isMissingPreviousLogs(LogLine.parse("unable to retrieve container logs for containerd://fb3f76d7")))
+        #expect(!LogStreamer.isMissingPreviousLogs(LogLine.parse("first run failing")))
+        // A real log line that happens to say the same, carrying a kubelet timestamp, is logs.
+        #expect(!LogStreamer.isMissingPreviousLogs(LogLine.parse("2026-12-14T01:48:31.000000000Z unable to retrieve container logs for x")))
+    }
+
     @Test func logQueryUsesTailFirstAndSinceTimeOnResume() {
         let first = LogStreamer.query(LogOptions(container: "app", tailLines: 50), sinceTime: nil)
         #expect(first.contains(URLQueryItem(name: "tailLines", value: "50")))

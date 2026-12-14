@@ -48,6 +48,23 @@ struct LogView: View {
             LogToolbar(model: model)
             Divider()
             LogTextView(model: model, matchCount: $matchCount)
+                .overlay { failureOverlay }
+        }
+    }
+
+    /// A failure with nothing on screen is spelled out in the log area; the toolbar label alone is easy to miss.
+    @ViewBuilder
+    private var failureOverlay: some View {
+        if case let .failed(reason) = model.status, model.buffer.endIndex == 0 {
+            ContentUnavailableView {
+                Label(model.previous ? "No Previous Logs" : "Cannot Load Logs", systemImage: "text.alignleft")
+            } description: {
+                Text(reason)
+            } actions: {
+                if model.previous {
+                    Button("Show Current Logs") { model.previous = false }
+                }
+            }
         }
     }
 

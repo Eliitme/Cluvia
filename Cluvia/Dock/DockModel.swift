@@ -36,13 +36,17 @@ final class DockModel {
     var selectedTab: Tab.ID?
     var isVisible = false
 
-    func openLogs(client: DynamicClient, pod: Unstructured, container: String? = nil) {
+    /// Reuses an open tab of the same pod (and container, when given); `previous` switches it to the earlier instance.
+    func openLogs(client: DynamicClient, pod: Unstructured, container: String? = nil, previous: Bool = false) {
         let existing = tabs.first { tab in
             guard case let .logs(model) = tab.content else { return false }
             return model.pod == pod.name && model.namespace == pod.namespace && (container == nil || model.container == container)
         }
-        if let existing { return show(existing.id) }
-        let model = LogViewModel(client: client, pod: pod, container: container)
+        if let existing, case let .logs(model) = existing.content {
+            if previous, !model.previous { model.previous = true }
+            return show(existing.id)
+        }
+        let model = LogViewModel(client: client, pod: pod, container: container, previous: previous)
         add(Tab(id: model.id, content: .logs(model)))
     }
 
