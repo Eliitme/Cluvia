@@ -21,6 +21,7 @@ struct MainWindowView: View {
         }
         .frame(minWidth: 960, minHeight: 540)
         .sheet(item: $whatsNew) { WhatsNewSheet(release: $0) }
+        .sheet(item: Bindable(catalog).viewNeedingContext) { ContextReplacementSheet(view: $0) }
         .task {
             whatsNew = WhatsNew.releaseToShow()
             await catalog.reload()

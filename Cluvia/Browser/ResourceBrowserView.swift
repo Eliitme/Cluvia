@@ -86,6 +86,7 @@ struct ResourceBrowserView: View {
                         .help("New \(kind.kind) from template")
                 }
                 ToolbarItem { if kind.namespaced { NamespacePicker(session: session) } }
+                ToolbarItem { SavedViewsMenu(session: session, kind: kind, filter: filter) }
                 ToolbarItem {
                     Button { session.showInspector.toggle() } label: { Label("Details", systemImage: "sidebar.right") }
                         .disabled(session.selectedObject == nil)
@@ -93,6 +94,11 @@ struct ResourceBrowserView: View {
                 }
             }
             .navigationSubtitle(summary.subtitle)
+            .onChange(of: session.requestedFilter, initial: true) { _, requested in
+                guard let requested else { return }
+                filter = requested
+                session.requestedFilter = nil
+            }
             .onChange(of: session.selectedObject.map { key in rows.contains { $0.id == key } } ?? false, initial: true) {
                 session.selectionVisible = $1
             }

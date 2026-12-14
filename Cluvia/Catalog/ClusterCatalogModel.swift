@@ -20,6 +20,8 @@ final class ClusterCatalogModel {
     var selectedContext: String?
     /// Clusters opened this run. They stay connected (watches, shells, port forwards) until disconnected.
     var sessions: [String: ClusterSession] = [:]
+    /// A saved view whose context is gone, waiting for the user to pick a replacement.
+    var viewNeedingContext: SavedView?
     @ObservationIgnored var didAutoConnect = false
     /// Kubeconfig files in precedence order (the first is where new contexts go), and the file defining each context.
     private(set) var files: [URL] = []

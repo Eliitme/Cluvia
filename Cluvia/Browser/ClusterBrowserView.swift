@@ -57,6 +57,7 @@ struct ActionSheetsModifier: ViewModifier {
         case let .reveal(kind, key): session.reveal(kind, key)
         case let .action(action, kind, key): session.request(action, kind: kind, key: key)
         case let .create(kind): session.createResource(of: kind)
+        case let .openView(view): catalog.openView(view, settings: settings)
         }
     }
 

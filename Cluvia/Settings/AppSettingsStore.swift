@@ -10,6 +10,8 @@ struct AppSettings: Codable, Equatable {
     var prometheusByContext: [String: String] = [:]
     /// Contexts connected as soon as the app opens.
     var autoConnectContexts: Set<String> = []
+    /// Named scopes the user saved, in the order they were saved.
+    var savedViews: [SavedView] = []
 
     init() {}
 
@@ -20,6 +22,7 @@ struct AppSettings: Codable, Equatable {
         namespacesByContext = try c.decodeIfPresent([String: [String]].self, forKey: .namespacesByContext) ?? [:]
         prometheusByContext = try c.decodeIfPresent([String: String].self, forKey: .prometheusByContext) ?? [:]
         autoConnectContexts = try c.decodeIfPresent(Set<String>.self, forKey: .autoConnectContexts) ?? []
+        savedViews = try c.decodeIfPresent([SavedView].self, forKey: .savedViews) ?? []
     }
 }
 
@@ -74,6 +77,7 @@ final class AppSettingsStore {
     }
 
     /// Carries a context's preferences over when it is renamed in the kubeconfig; nil `new` forgets them (deleted).
+    /// Saved views are kept when a context is deleted: opening one then asks for a replacement context.
     func moveContext(_ old: String, to new: String?) {
         update { settings in
             let favorite = settings.favoriteContexts.remove(old) != nil
@@ -81,6 +85,9 @@ final class AppSettingsStore {
             let prometheus = settings.prometheusByContext.removeValue(forKey: old)
             let autoConnect = settings.autoConnectContexts.remove(old) != nil
             guard let new else { return }
+            for index in settings.savedViews.indices where settings.savedViews[index].context == old {
+                settings.savedViews[index].context = new
+            }
             if autoConnect { settings.autoConnectContexts.insert(new) }
             if favorite { settings.favoriteContexts.insert(new) }
             settings.namespacesByContext[new] = namespaces
@@ -88,7 +95,7 @@ final class AppSettingsStore {
         }
     }
 
-    private func update(_ change: (inout AppSettings) -> Void) {
+    func update(_ change: (inout AppSettings) -> Void) {
         var next = settings
         change(&next)
         guard next != settings else { return }
