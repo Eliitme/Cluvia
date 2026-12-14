@@ -67,6 +67,10 @@ final class ClusterSession {
     var showPalette = false
     /// Command chosen in the palette, run once the palette sheet has closed.
     var paletteCommand: PaletteItem.Command?
+    /// A saved view waiting for the connection to finish (see `applyPendingView`).
+    var pendingView: SavedView?
+    /// Filter text for the resource table to take over once, set when a saved view opens.
+    var requestedFilter: String?
     var selectedNamespaces: Set<String> {
         didSet { settings.setNamespaces(selectedNamespaces, for: contextName) }
     }

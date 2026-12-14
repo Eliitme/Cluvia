@@ -9,6 +9,7 @@ struct PaletteItem: Identifiable {
         case reveal(ResourceKind, ObjectKey)
         case action(ResourceAction, ResourceKind, ObjectKey)
         case create(ResourceKind)
+        case openView(SavedView)
     }
 
     let id: String
@@ -23,8 +24,12 @@ struct PaletteItem: Identifiable {
 enum CommandPaletteIndex {
     static let resultLimit = 60
 
-    static func items(session: ClusterSession, contexts: [String]) -> [PaletteItem] {
+    static func items(session: ClusterSession, contexts: [String], views: [SavedView] = []) -> [PaletteItem] {
         var items: [PaletteItem] = []
+        items += views.map { view in
+            PaletteItem(id: "view:\(view.id)", title: view.name, subtitle: "View · \(view.context)", symbol: "bookmark",
+                        command: .openView(view))
+        }
         if let selectedKind = session.selectedKind, let key = session.selectedObject {
             items += ResourceAction.available(for: selectedKind).map {
                 PaletteItem(id: "action:\($0.rawValue)", title: "\($0.title(for: selectedKind).replacingOccurrences(of: "…", with: "")) \(key.name)",

@@ -25,6 +25,7 @@ extension ClusterCatalogModel {
             session.disconnect()
             return
         }
+        session.applyPendingView()
         #if DEBUG
         session.applyLaunchArguments()
         #endif

@@ -5,6 +5,7 @@ import SwiftUI
 struct CommandPaletteView: View {
     let session: ClusterSession
     @Environment(ClusterCatalogModel.self) private var catalog
+    @Environment(AppSettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var selection: PaletteItem.ID?
@@ -46,7 +47,7 @@ struct CommandPaletteView: View {
         }
         .frame(width: 620, height: 420)
         .onAppear {
-            allItems = CommandPaletteIndex.items(session: session, contexts: catalog.contexts.map(\.name))
+            allItems = CommandPaletteIndex.items(session: session, contexts: catalog.contexts.map(\.name), views: settings.savedViews)
             focused = true
             #if DEBUG
             if let preset = UserDefaults.standard.string(forKey: "CluviaPaletteQuery") { query = preset }
