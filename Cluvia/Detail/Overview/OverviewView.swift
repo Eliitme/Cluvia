@@ -16,6 +16,9 @@ struct OverviewView: View {
             if object.kind == "Service", object.apiVersion == "v1" {
                 ServiceBackendsSection(session: session, service: object)
             }
+            if object.kind == "CronJob", object.apiVersion == "batch/v1" {
+                CronJobRunsSection(session: session, cronJob: object)
+            }
             ConditionsSection(conditions: object.json[path: "status", "conditions"]?.arrayValue ?? [])
             if MetricsChartsSection.supportedKinds.contains(object.kind ?? "") {
                 MetricsChartsSection(session: session, object: object)
