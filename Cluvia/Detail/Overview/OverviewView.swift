@@ -19,6 +19,9 @@ struct OverviewView: View {
             if object.kind == "CronJob", object.apiVersion == "batch/v1" {
                 CronJobRunsSection(session: session, cronJob: object)
             }
+            if object.kind == "Application", object.apiVersion == "argoproj.io/v1alpha1" {
+                ArgoApplicationSection(session: session, application: object)
+            }
             ConditionsSection(conditions: object.json[path: "status", "conditions"]?.arrayValue ?? [])
             if MetricsChartsSection.supportedKinds.contains(object.kind ?? "") {
                 MetricsChartsSection(session: session, object: object)
