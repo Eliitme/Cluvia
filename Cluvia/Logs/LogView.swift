@@ -37,6 +37,13 @@ struct LogView: View {
                 Toggle("Timestamps", isOn: $model.display.showTimestamps)
                 Toggle("Wrap", isOn: $model.wrapLines)
                 Spacer()
+                if model.skippedLines > 0 {
+                    Label("\(model.skippedLines.formatted()) skipped", systemImage: "forward.end")
+                        .foregroundStyle(.orange)
+                        .monospacedDigit()
+                        .help("Lines arrived faster than they could be shown, so the oldest waiting lines were skipped. "
+                            + "Each pod's remaining lines are in order.")
+                }
                 statusLabel
                 TextField("Search", text: $model.search)
                     .textFieldStyle(.roundedBorder)

@@ -30,12 +30,16 @@ struct LogBuffer {
 
     var endIndex: Int { dropped + entries.count }
 
-    mutating func append(_ newEntries: [LogEntry]) {
+    /// Returns how many of `newEntries` were dropped straight away, never having been in the buffer.
+    @discardableResult
+    mutating func append(_ newEntries: [LogEntry]) -> Int {
+        let held = entries.count
         entries.append(contentsOf: newEntries)
-        guard entries.count > capacity else { return }
+        guard entries.count > capacity else { return 0 }
         let excess = entries.count - capacity + capacity / 10
         entries.removeFirst(excess)
         dropped += excess
+        return max(0, excess - held)
     }
 
     mutating func removeAll() {

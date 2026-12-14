@@ -23,21 +23,27 @@ struct LogRenderPerformanceTests {
         #expect(renderTime + attributeTime < .seconds(3), "render \(renderTime), attributes \(attributeTime)")
     }
 
-    /// The part of a redraw that stays on the main thread: handing the prebuilt text to the view.
+    /// The part of a redraw that stays on the main thread: handing the prebuilt text to a view that already shows a
+    /// full buffer, as when a fast stream drops its oldest lines.
     @MainActor @Test func applyingAPrebuiltRedrawIsQuick() {
-        let entries = (0..<LogBuffer.defaultCapacity).map { index in
-            LogEntry(LogLine(timestamp: nil, text: index % 10 == 0 ? "level=error request \(index) failed" : "request \(index) served"),
-                     source: index % 3)
-        }
         let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
-        let built = LogRenderer.attributed(LogRenderer.render(entries, pods: ["a", "b", "c"], options: LogDisplayOptions()), font: font)
+        func built(from start: Int) -> NSAttributedString {
+            let entries = (start..<start + LogBuffer.defaultCapacity).map { index in
+                LogEntry(LogLine(timestamp: nil, text: index % 10 == 0 ? "level=error request \(index) failed" : "request \(index) served"),
+                         source: index % 3)
+            }
+            return LogRenderer.attributed(LogRenderer.render(entries, pods: ["a", "b", "c"], options: LogDisplayOptions()), font: font)
+        }
         let scroll = NSTextView.scrollableTextView()
         let textView = scroll.documentView as! NSTextView
         textView.layoutManager?.allowsNonContiguousLayout = true
+        LogTextView.replaceText(of: textView.textStorage!, with: built(from: 0))
+        let next = built(from: 10_000)
         let time = ContinuousClock().measure {
-            textView.textStorage?.setAttributedString(built)
+            LogTextView.replaceText(of: textView.textStorage!, with: next)
             textView.scrollToEndOfDocument(nil)
         }
+        #expect(textView.string.hasPrefix("b │ level=error request 10000 failed"))
         #expect(time < .milliseconds(500), "main-thread apply \(time)")
     }
 }
