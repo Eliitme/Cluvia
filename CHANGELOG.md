@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Eliitme/Cluvia/compare/v0.4.0...v0.5.0) (2026-12-15)
+
+
+### Features
+
+* **editor:** show API server warnings and send a versioned User-Agent ([#74](https://github.com/Eliitme/Cluvia/issues/74)) ([1b66026](https://github.com/Eliitme/Cluvia/commit/1b660260c1461eb40b18c7ccbb628a7c604d545c))
+
 ## [0.4.0](https://github.com/Eliitme/Cluvia/compare/v0.3.1...v0.4.0) (2026-12-14)
 
 
