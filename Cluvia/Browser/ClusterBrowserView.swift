@@ -8,6 +8,7 @@ struct ClusterBrowserView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            ProtectionBanner(protection: session.protection)
             // One structure whether or not the bottom panel shows: switching between a split and a bare browser
             // rebuilt the browser (table, watches, inspector) on every toggle, which made the window jump and flash.
             BottomPanelSplit(showsPanel: session.dock.isVisible) {
@@ -19,6 +20,7 @@ struct ClusterBrowserView: View {
             StatusBarView(session: session)
         }
         .modifier(ActionSheetsModifier(session: session))
+        .environment(session.protection)
         // Sidebar counts are a cheap one-item list per kind, refreshed while the cluster is on screen.
         .task(id: session.watchNamespaces) {
             while !Task.isCancelled {
@@ -85,6 +87,17 @@ struct ActionSheetsModifier: ViewModifier {
                     // Run straight from `request`; never pending.
                     EmptyView()
                 }
+            }
+            .sheet(item: $session.pendingConfirmation, onDismiss: session.runConfirmedRequest) { request in
+                ContextNameConfirmSheet(request: request, contextName: session.contextName) {
+                    session.confirmedRequest = request
+                }
+            }
+            .alert("Confirm changes on \(session.contextName)?", isPresented: $session.showsProtectionSuggestion) {
+                Button("Turn On") { session.protection.setLevel(.confirm) }
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("This context's name looks like production. With Confirm on, changes, shells and port-forwards ask for the context name first. You can change this later from the context's menu.")
             }
             .sheet(item: $session.editModel) { model in
                 YamlEditSheet(model: model, contextName: session.contextName)

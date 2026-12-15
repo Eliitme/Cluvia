@@ -47,6 +47,12 @@ final class ClusterSession {
     /// Starts with only the selected kind's group open (see `selectedKind`).
     var expandedCategories: Set<ResourceCategory> = []
     let helm: HelmReleasesModel
+    let protection: ContextProtection
+    /// The one-time offer to turn on Confirm for a context whose name looks like production.
+    var showsProtectionSuggestion = false
+    /// An action waiting for the user to type the context name (Confirm level); run once that sheet closes.
+    var pendingConfirmation: ProtectedRequest?
+    @ObservationIgnored var confirmedRequest: ProtectedRequest?
     let prometheus: PrometheusModel
     @ObservationIgnored let searchIndex = GlobalSearchIndex()
     var selectedObject: ObjectKey? {
@@ -84,14 +90,20 @@ final class ClusterSession {
     @ObservationIgnored private(set) var registry: ResourceStoreRegistry?
     private(set) var namespaceStore: ResourceStore<ResourceTableRow>?
     @ObservationIgnored private var catalog: APIResourceCatalog?
-    @ObservationIgnored private let settings: AppSettingsStore
+    @ObservationIgnored let settings: AppSettingsStore
 
     init(contextName: String, settings: AppSettingsStore) {
         self.contextName = contextName
         self.settings = settings
         helm = HelmReleasesModel(contextName: contextName)
+        protection = ContextProtection(contextName: contextName, settings: settings)
         prometheus = PrometheusModel(contextName: contextName, settings: settings)
         selectedNamespaces = settings.namespaces(for: contextName)
+        protection.onLock = { [weak self] stopPortForwards in
+            // What the new level turns off must not stay open from before.
+            self?.dock.closeTerminals()
+            if stopPortForwards { self?.portForwards.stopAll() }
+        }
     }
 
     var namespaces: [String] {
@@ -116,6 +128,7 @@ final class ClusterSession {
             let credentials = CredentialProviderFactory.make(for: context)
             watchAuthFailures(of: credentials)
             let transport = try KubeTransport(context: context, credentials: credentials)
+            await protection.attach(transport)
             let client = DynamicClient(transport: transport)
             let catalog = try await APIDiscovery(transport: transport).catalog()
             let (version, _) = try await transport.data(KubeRequest(path: "/version"))
@@ -130,6 +143,7 @@ final class ClusterSession {
             if selectedKind == nil { selectedKind = kinds.first { $0.gvr == .pods } ?? kinds.first }
             authFailure = nil
             state = .connected
+            offerProtectionIfProduction()
         } catch {
             if let execProvider, ExecCredentialProvider.tripsBreaker(error) {
                 authFailure = ExecAuthFailure(error: error, exec: execProvider.config)
@@ -146,6 +160,7 @@ final class ClusterSession {
 
     func disconnect() {
         stopWatchingAuth()
+        protection.detach()
         dock.closeAll()
         portForwards.stopAll()
         registry?.releaseAll()

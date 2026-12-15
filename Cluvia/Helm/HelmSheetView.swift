@@ -6,6 +6,8 @@ struct HelmSheetView: View {
     let model: HelmReleasesModel
     let sheet: HelmSheet
     @Environment(\.dismiss) private var dismiss
+    @Environment(ContextProtection.self) private var protection: ContextProtection?
+    @State private var typedContext = ""
     @State private var name = ""
     @State private var namespace = "default"
     @State private var chart = ""
@@ -19,13 +21,15 @@ struct HelmSheetView: View {
             Text(title).font(.title3.weight(.semibold))
             Text("Context: \(model.contextName)").font(.caption).foregroundStyle(.secondary)
             content
+            ProtectionGateView(verdict: verdict, contextName: model.contextName, typed: $typedContext)
             if let error { Label(error, systemImage: "xmark.octagon").foregroundStyle(.red).textSelection(.enabled) }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(actionTitle, role: isDestructive ? .destructive : nil) { Task { await run() } }
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(busy || !isValid)
+                    .disabled(busy || !isValid
+                        || !ProtectionGateView.isSatisfied(verdict, typed: typedContext, contextName: model.contextName))
             }
             if busy { ProgressView().controlSize(.small) }
         }
@@ -33,6 +37,9 @@ struct HelmSheetView: View {
         .frame(width: isForm ? 640 : 440)
         .onAppear(perform: prefill)
     }
+
+    /// Helm runs its own binary, outside the transport's read-only policy, so this check is the only guard.
+    private var verdict: ProtectionVerdict { protection?.verdict(for: .write) ?? .allowed }
 
     private var isForm: Bool {
         switch sheet {

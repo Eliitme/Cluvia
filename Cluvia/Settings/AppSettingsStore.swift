@@ -12,6 +12,10 @@ struct AppSettings: Codable, Equatable {
     var autoConnectContexts: Set<String> = []
     /// Named scopes the user saved, in the order they were saved.
     var savedViews: [SavedView] = []
+    /// Protection level per context; absent means Normal.
+    var protectionByContext: [String: ContextProtectionSetting] = [:]
+    /// Contexts already offered the production suggestion, so it is offered once.
+    var protectionSuggestedContexts: Set<String> = []
 
     init() {}
 
@@ -23,6 +27,8 @@ struct AppSettings: Codable, Equatable {
         prometheusByContext = try c.decodeIfPresent([String: String].self, forKey: .prometheusByContext) ?? [:]
         autoConnectContexts = try c.decodeIfPresent(Set<String>.self, forKey: .autoConnectContexts) ?? []
         savedViews = try c.decodeIfPresent([SavedView].self, forKey: .savedViews) ?? []
+        protectionByContext = try c.decodeIfPresent([String: ContextProtectionSetting].self, forKey: .protectionByContext) ?? [:]
+        protectionSuggestedContexts = try c.decodeIfPresent(Set<String>.self, forKey: .protectionSuggestedContexts) ?? []
     }
 }
 
@@ -76,6 +82,14 @@ final class AppSettingsStore {
         update { if enabled { $0.autoConnectContexts.insert(context) } else { $0.autoConnectContexts.remove(context) } }
     }
 
+    func protection(for context: String) -> ContextProtectionSetting {
+        settings.protectionByContext[context] ?? .default
+    }
+
+    func setProtection(_ protection: ContextProtectionSetting, for context: String) {
+        update { $0.protectionByContext[context] = protection == .default ? nil : protection }
+    }
+
     /// Carries a context's preferences over when it is renamed in the kubeconfig; nil `new` forgets them (deleted).
     /// Saved views are kept when a context is deleted: opening one then asks for a replacement context.
     func moveContext(_ old: String, to new: String?) {
@@ -84,7 +98,11 @@ final class AppSettingsStore {
             let namespaces = settings.namespacesByContext.removeValue(forKey: old)
             let prometheus = settings.prometheusByContext.removeValue(forKey: old)
             let autoConnect = settings.autoConnectContexts.remove(old) != nil
+            let protection = settings.protectionByContext.removeValue(forKey: old)
+            let suggested = settings.protectionSuggestedContexts.remove(old) != nil
             guard let new else { return }
+            settings.protectionByContext[new] = protection
+            if suggested { settings.protectionSuggestedContexts.insert(new) }
             for index in settings.savedViews.indices where settings.savedViews[index].context == old {
                 settings.savedViews[index].context = new
             }

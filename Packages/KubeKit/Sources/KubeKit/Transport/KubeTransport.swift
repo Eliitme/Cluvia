@@ -19,6 +19,8 @@ public actor KubeTransport {
     /// Newest credential generation applied; a request that fetched older credentials must not roll the
     /// sessions back to a stale certificate.
     private var appliedGeneration: UInt64 = 0
+    /// Which requests may be sent; changed when the context's protection level changes.
+    public private(set) var policy: RequestPolicy = .allowAll
 
     public init(serverURL: URL, trust: TrustPolicy, proxyURL: String? = nil, credentials: any CredentialProvider) throws {
         let proxy = try TransportSessionConfiguration.proxyDictionary(proxyURL)
@@ -45,6 +47,10 @@ public actor KubeTransport {
             proxyURL: context.cluster.proxyURL,
             credentials: credentials
         )
+    }
+
+    public func setPolicy(_ policy: RequestPolicy) {
+        self.policy = policy
     }
 
     deinit {
@@ -108,11 +114,18 @@ public actor KubeTransport {
                 await credentials.invalidate(generation: generation)
                 continue
             }
+            RequestTrace.current?.record(request, response: http)
             return (body, http)
         }
     }
 
     private func urlRequest(for request: KubeRequest, webSocket: Bool) async throws -> (URLRequest, generation: UInt64) {
+        // Checked before credentials are fetched, so a refused request does not even run an exec plugin.
+        if case let .blocked(reason) = policy.decide(
+            method: request.method, path: request.path, webSocket: webSocket, permittedCleanup: RequestPolicy.permittedCleanup
+        ) {
+            throw RequestBlockedError(method: request.method, path: request.path, reason: reason)
+        }
         let current = try await credentials.credentials()
         applyIdentity(current.identity, generation: current.generation)
 

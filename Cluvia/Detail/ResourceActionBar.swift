@@ -5,6 +5,8 @@ import SwiftUI
 struct ResourceActionBar: View {
     let kind: ResourceKind
     let actions: [ResourceAction]
+    /// Why an action is turned off on this context (read-only protection); nil when it is available.
+    var blockedReason: (ResourceAction) -> String? = { _ in nil }
     let perform: (ResourceAction) -> Void
 
     var body: some View {
@@ -27,11 +29,13 @@ struct ResourceActionBar: View {
     }
 
     private func button(_ action: ResourceAction, titled: Bool) -> some View {
-        Button { perform(action) } label: {
+        let blocked = blockedReason(action)
+        return Button { perform(action) } label: {
             Label(action.shortTitle(for: kind), systemImage: action.symbol)
                 .labelStyle(TitledLabelStyle(titled: titled))
         }
-        .help(action.helpText)
+        .disabled(blocked != nil)
+        .help(blocked ?? action.helpText)
         .accessibilityLabel(action.title(for: kind))
     }
 }

@@ -5,6 +5,13 @@ import KubeKit
 extension ClusterSession {
     func request(_ action: ResourceAction, kind: ResourceKind, key: ObjectKey) {
         // A sheet is already open for another action; starting one now would replace it and lose its state.
+        guard pendingAction == nil, editModel == nil, pendingConfirmation == nil else { return }
+        guarded(action.capability, title: action.title(for: kind), symbol: action.symbol, target: "\(kind.kind) \(key.name)") {
+            self.dispatch(action, kind: kind, key: key)
+        }
+    }
+
+    private func dispatch(_ action: ResourceAction, kind: ResourceKind, key: ObjectKey) {
         guard pendingAction == nil, editModel == nil else { return }
         guard action.route == .immediate else {
             pendingAction = PendingAction(action: action, kind: kind, key: key)
@@ -63,7 +70,10 @@ extension ClusterSession {
         guard let client else { return }
         switch request.action {
         case .logs: dock.openLogs(client: client, pod: pod, container: request.container, previous: request.previous)
-        case .shell: dock.openShell(transport: client.transport, pod: pod, container: request.container)
+        case .shell:
+            guarded(.exec, title: "Shell", symbol: ResourceAction.shell.symbol, target: "Pod \(pod.name), container \(request.container)") {
+                self.dock.openShell(transport: client.transport, pod: pod, container: request.container)
+            }
         default: break
         }
     }
@@ -99,10 +109,12 @@ extension ClusterSession {
     func createResource(of kind: ResourceKind) {
         guard let applier else { return }
         let namespace = selectedNamespaces.count == 1 ? selectedNamespaces.first : nil
-        editModel = YamlEditModel(
-            title: "New \(kind.kind)", yaml: YamlEditModel.template(for: kind, namespace: namespace),
-            defaultNamespace: namespace, applier: applier
-        )
+        guarded(.write, title: "New \(kind.kind)", symbol: "plus", target: nil) {
+            self.editModel = YamlEditModel(
+                title: "New \(kind.kind)", yaml: YamlEditModel.template(for: kind, namespace: namespace),
+                defaultNamespace: namespace, applier: applier
+            )
+        }
     }
 
     /// Runs an action confirmed in `ConfirmActionSheet`; returns an error message for the sheet to show, or nil on success.
@@ -155,7 +167,10 @@ extension ClusterSession {
         let namespace = NodeShellPod.namespace
         let name = try await NodeShellPod.create(client: client, node: node, namespace: namespace)
         let cleanup: @Sendable () async -> Void = {
-            try? await client.delete(.pods, name: name, namespace: namespace, propagationPolicy: nil)
+            // Permitted even after the context turned read-only, so a lock never leaves the privileged pod behind.
+            try? await RequestPolicy.$permittedCleanup.withValue(GroupVersionResource.pods.path(namespace: namespace, name: name)) {
+                try await client.delete(.pods, name: name, namespace: namespace, propagationPolicy: nil)
+            }
         }
         let cleanupID = UUID()
         ShutdownCleanup.shared.register(cleanupID, cleanup)

@@ -147,7 +147,7 @@ struct ResourceBrowserView: View {
             columns: columns, rows: rows, showNamespace: showNamespace, selection: $session.selectedObject,
             actions: ResourceAction.available(for: kind), onAction: { action, row in
                 session.request(action, kind: kind, key: row.id)
-            }, extras: extras, staleNamespaces: staleNamespaces
+            }, blockedReason: { session.verdict(for: $0).blockedReason }, extras: extras, staleNamespaces: staleNamespaces
         )
     }
 

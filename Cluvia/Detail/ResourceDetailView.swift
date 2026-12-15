@@ -28,7 +28,10 @@ struct ResourceDetailView: View {
                     Text(kind.kind + (row.object.namespace.map { " · \($0)" } ?? "")).foregroundStyle(.secondary)
                     if let summary = model.object.flatMap(StatusSummary.init) { StatusBadge(summary: summary) }
                 }
-                ResourceActionBar(kind: kind, actions: ResourceAction.available(for: kind)) { action in
+                ResourceActionBar(
+                    kind: kind, actions: ResourceAction.available(for: kind),
+                    blockedReason: { session.verdict(for: $0).blockedReason }
+                ) { action in
                     session.request(action, kind: kind, key: row.id)
                 }
                 Picker("", selection: $tab) {
@@ -48,6 +51,8 @@ struct ResourceDetailView: View {
             await model.load(client: client, kind: kind, key: row.id)
         }
         .onChange(of: row.id) { revealSecrets = false }
+        // Locking the context again hides revealed values.
+        .onChange(of: session.protection.lockCount) { revealSecrets = false }
     }
 
     @ViewBuilder
@@ -76,6 +81,7 @@ struct ResourceDetailView: View {
 struct YAMLTabView: View {
     let object: Unstructured
     @Binding var revealSecrets: Bool
+    @Environment(ContextProtection.self) private var protection: ContextProtection?
     @State private var yaml = ""
 
     private struct RenderID: Hashable {
@@ -86,7 +92,8 @@ struct YAMLTabView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if object.kind == "Secret" {
-                Toggle("Reveal secret values", isOn: $revealSecrets).padding(8)
+                Toggle("Reveal secret values", isOn: authorizedRevealBinding($revealSecrets, protection: protection, what: "Secret values"))
+                    .padding(8)
                 Divider()
             }
             ReadOnlyTextView(text: yaml)

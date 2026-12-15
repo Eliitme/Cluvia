@@ -80,6 +80,7 @@ names the test suites that cover it. Integration tests run against a real kind c
 | Rollout history, rollback, pause and resume; trigger a CronJob | `patch` RBAC; `create` on Jobs to trigger | `RolloutIntegrationTests`, `RolloutAndCronJobTests` |
 | Delete and force delete | `delete` RBAC; `patch` to remove finalizers | `ForceDeleteIntegrationTests`, `DeleteOptionsTests` |
 | Cordon, drain, node shell | node and eviction RBAC; node shell creates a privileged pod in `kube-system` | `NodeOpsIntegrationTests` (drain opt-in), `NodeDrainerTests` |
+| Protected contexts: Confirm (type the context name) and Read-only levels, 15-minute temporary unlock, authentication before showing Secret and Helm values. Guards against mistakes in Cluvia; access stays with RBAC | Touch ID or the login password to unlock or reveal | `ContextProtectionTests`, `ContextProtectionIntegrationTests`, `RequestPolicyTests`, `RequestPolicyIntegrationTests` |
 | CPU/memory columns | metrics-server | `QuantityTests` |
 | Usage charts | Prometheus in the cluster; `get` on `services/proxy` | `PrometheusTests` |
 | Helm releases: values, manifests, history, upgrade, roll back, uninstall | `helm` CLI | `HelmDecodingTests`, `HelmLocatorTests`, `HelmLifecycleIntegrationTests` |

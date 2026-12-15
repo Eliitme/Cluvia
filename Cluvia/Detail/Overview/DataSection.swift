@@ -7,6 +7,7 @@ struct DataSection: View {
     let json: JSONValue
     let secret: Bool
     @Binding var reveal: Bool
+    @Environment(ContextProtection.self) private var protection: ContextProtection?
     @State private var copiedKey: String?
     @State private var copyCount = 0
 
@@ -14,7 +15,7 @@ struct DataSection: View {
         let entries = (json["data"]?.objectValue ?? [:]).sorted { $0.key < $1.key }
         DetailSection("Data (\(entries.count))") {
             if secret {
-                GridRow { Toggle("Reveal values", isOn: $reveal).gridCellColumns(2) }
+                GridRow { Toggle("Reveal values", isOn: revealBinding).gridCellColumns(2) }
             }
             ForEach(entries, id: \.key) { entry in
                 DetailRow(entry.key) {
@@ -24,7 +25,7 @@ struct DataSection: View {
                             .textSelection(.enabled)
                             .lineLimit(8)
                         Spacer(minLength: 4)
-                        Button { copy(entry.key, entry.value) } label: {
+                        Button { Task { await authorizedCopy(entry.key, entry.value) } } label: {
                             Image(systemName: copiedKey == entry.key ? "checkmark" : "doc.on.doc")
                         }
                         .buttonStyle(.borderless)
@@ -39,6 +40,15 @@ struct DataSection: View {
                 }
             }
         }
+    }
+
+    private var revealBinding: Binding<Bool> {
+        authorizedRevealBinding($reveal, protection: protection, what: "Secret values")
+    }
+
+    private func authorizedCopy(_ key: String, _ value: JSONValue) async {
+        if secret, await protection?.authorizeReveal("a Secret value") == false { return }
+        copy(key, value)
     }
 
     private func copy(_ key: String, _ value: JSONValue) {
