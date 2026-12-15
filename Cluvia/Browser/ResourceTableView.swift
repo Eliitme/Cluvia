@@ -12,8 +12,10 @@ struct ResourceTableView: NSViewRepresentable {
     /// Context-menu actions for a row.
     var actions: [ResourceAction] = []
     var onAction: (ResourceAction, ResourceTableRow) -> Void = { _, _ in }
-    /// Why a context-menu action is turned off on this context; nil when available.
-    var blockedReason: (ResourceAction) -> String? = { _ in nil }
+    /// Why a context-menu action is turned off for a row (protection or RBAC); nil when available.
+    var blockedReason: (ResourceAction, ResourceTableRow) -> String? = { _, _ in nil }
+    /// Starts the permission checks for a row whose menu is opening.
+    var prepareActions: (ResourceTableRow) -> Void = { _ in }
     /// Client-computed columns appended after the server's (e.g. live CPU and memory).
     var extras = TableExtras.none
     /// Namespaces whose rows are last known state; their Namespace cells say "(stale)".
@@ -52,6 +54,7 @@ struct ResourceTableView: NSViewRepresentable {
         context.coordinator.actions = actions
         context.coordinator.onAction = onAction
         context.coordinator.blockedReason = blockedReason
+        context.coordinator.prepareActions = prepareActions
         context.coordinator.update(columns: columns, rows: rows, showNamespace: showNamespace, extras: extras,
                                     staleNamespaces: staleNamespaces, selected: selection)
     }

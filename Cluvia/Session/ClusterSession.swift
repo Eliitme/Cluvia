@@ -48,6 +48,8 @@ final class ClusterSession {
     var expandedCategories: Set<ResourceCategory> = []
     let helm: HelmReleasesModel
     let protection: ContextProtection
+    /// What RBAC lets the current user do, asked lazily for the objects whose actions are on screen.
+    let permissions = PermissionModel()
     /// The one-time offer to turn on Confirm for a context whose name looks like production.
     var showsProtectionSuggestion = false
     /// An action waiting for the user to type the context name (Confirm level); run once that sheet closes.
@@ -129,6 +131,7 @@ final class ClusterSession {
             watchAuthFailures(of: credentials)
             let transport = try KubeTransport(context: context, credentials: credentials)
             await protection.attach(transport)
+            permissions.reset(reviewer: AccessReviewClient(transport: transport))
             let client = DynamicClient(transport: transport)
             let catalog = try await APIDiscovery(transport: transport).catalog()
             let (version, _) = try await transport.data(KubeRequest(path: "/version"))
@@ -161,6 +164,7 @@ final class ClusterSession {
     func disconnect() {
         stopWatchingAuth()
         protection.detach()
+        permissions.reset(reviewer: nil)
         dock.closeAll()
         portForwards.stopAll()
         registry?.releaseAll()
@@ -173,6 +177,7 @@ final class ClusterSession {
     /// Relists every open collection and recounts.
     func refresh() {
         registry?.restartAll()
+        permissions.refresh()
         Task { await refreshCounts() }
     }
 
