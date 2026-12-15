@@ -1,3 +1,4 @@
+import KubeKit
 import SwiftUI
 
 /// Object menu: actions for the object selected in the focused cluster, with their keyboard shortcuts.
@@ -20,9 +21,14 @@ struct ObjectCommands: Commands {
                         if let session, let kind, let key { session.request(action, kind: kind, key: key) }
                     }
                     .keyboardShortcut(action.shortcut)
-                    .disabled(key == nil || !available.contains(action) || session?.verdict(for: action).blockedReason != nil)
+                    .disabled(key == nil || !available.contains(action) || blocked(action, kind: kind, key: key))
                 }
             }
         }
+    }
+
+    private func blocked(_ action: ResourceAction, kind: ResourceKind?, key: ObjectKey?) -> Bool {
+        guard let session, let kind, let key else { return false }
+        return session.blockedReason(action, kind: kind, key: key) != nil
     }
 }

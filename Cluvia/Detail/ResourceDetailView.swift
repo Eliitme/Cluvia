@@ -30,10 +30,12 @@ struct ResourceDetailView: View {
                 }
                 ResourceActionBar(
                     kind: kind, actions: ResourceAction.available(for: kind),
-                    blockedReason: { session.verdict(for: $0).blockedReason }
+                    blockedReason: { session.blockedReason($0, kind: kind, key: row.id) }
                 ) { action in
                     session.request(action, kind: kind, key: row.id)
                 }
+                // Asked again after Refresh or a reconnect clears the answers.
+                .task(id: session.permissions.generation) { await session.preparePermissions(kind: kind, key: row.id) }
                 Picker("", selection: $tab) {
                     ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
                 }

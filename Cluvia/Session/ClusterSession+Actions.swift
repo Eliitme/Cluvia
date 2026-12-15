@@ -6,6 +6,11 @@ extension ClusterSession {
     func request(_ action: ResourceAction, kind: ResourceKind, key: ObjectKey) {
         // A sheet is already open for another action; starting one now would replace it and lose its state.
         guard pendingAction == nil, editModel == nil, pendingConfirmation == nil else { return }
+        // Reached from the palette or a shortcut too, where no disabled item explains the refusal.
+        if let reason = deniedReason(action, kind: kind, key: key) {
+            actionError = reason
+            return
+        }
         guarded(action.capability, title: action.title(for: kind), symbol: action.symbol, target: "\(kind.kind) \(key.name)") {
             self.dispatch(action, kind: kind, key: key)
         }
@@ -71,6 +76,10 @@ extension ClusterSession {
         switch request.action {
         case .logs: dock.openLogs(client: client, pod: pod, container: request.container, previous: request.previous)
         case .shell:
+            if let pods = kind(for: .pods), let reason = deniedReason(.shell, kind: pods, key: pod.key) {
+                actionError = reason
+                return
+            }
             guarded(.exec, title: "Shell", symbol: ResourceAction.shell.symbol, target: "Pod \(pod.name), container \(request.container)") {
                 self.dock.openShell(transport: client.transport, pod: pod, container: request.container)
             }

@@ -42,10 +42,6 @@ extension ClusterSession {
         request.run()
     }
 
-    func verdict(for action: ResourceAction) -> ProtectionVerdict {
-        protection.verdict(for: action)
-    }
-
     /// Offers Confirm once for a context whose name looks like production; never turns it on by itself.
     func offerProtectionIfProduction() {
         guard protection.level == .normal,
