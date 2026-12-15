@@ -26,6 +26,10 @@ struct HelmReleaseDetailView: View {
     let model: HelmReleasesModel
     @Binding var sheet: HelmSheet?
     @State private var tab = Tab.values
+    @Environment(ContextProtection.self) private var protection: ContextProtection?
+
+    /// Why release changes are turned off (read-only context); Helm runs outside the transport's policy.
+    private var blockedReason: String? { protection?.verdict(for: .write).blockedReason }
 
     var body: some View {
         if let release = model.selectedRelease {
@@ -34,11 +38,14 @@ struct HelmReleaseDetailView: View {
                     Text(release.name).font(.title3.weight(.semibold))
                     Text("\(release.chart) · \(release.namespace) · revision \(release.revision)").foregroundStyle(.secondary)
                     HStack {
+                        // Upgrade opens with the current values, so it stays closed where values need authentication.
                         Button("Upgrade…") { sheet = .upgrade(release, values: model.currentDetail?.values ?? "") }
-                            .disabled(model.currentDetail == nil)
+                            .disabled(model.currentDetail == nil || blockedReason != nil)
                         Button("Uninstall…", role: .destructive) { sheet = .uninstall(release) }
+                            .disabled(blockedReason != nil)
                     }
                     .controlSize(.small)
+                    .help(blockedReason ?? "")
                     Picker("", selection: $tab) { ForEach(Tab.allCases) { Text($0.rawValue).tag($0) } }
                         .pickerStyle(.segmented)
                         .labelsHidden()
@@ -47,8 +54,14 @@ struct HelmReleaseDetailView: View {
                 Divider()
                 if let detail = model.currentDetail {
                     switch tab {
-                    case .values: ReadOnlyTextView(text: detail.values)
-                    case .manifest: ReadOnlyTextView(text: detail.manifest)
+                    case .values:
+                        // Values often carry credentials; a read-only context asks the device owner first.
+                        RevealGate(what: "the values of release \(release.name)") { ReadOnlyTextView(text: detail.values) }
+                            .id(release.id)
+                    case .manifest:
+                        // A rendered manifest includes any Secrets the chart creates.
+                        RevealGate(what: "the manifest of release \(release.name)") { ReadOnlyTextView(text: detail.manifest) }
+                            .id(release.id)
                     case .notes: ReadOnlyTextView(text: detail.notes.isEmpty ? "This chart has no notes." : detail.notes)
                     case .history: history(detail.history, release: release)
                     }
@@ -71,7 +84,9 @@ struct HelmReleaseDetailView: View {
                 }
                 Spacer()
                 if revision.revision != release.revision {
-                    Button("Roll Back…") { sheet = .rollback(release, revision: revision.revision) }.controlSize(.small)
+                    Button("Roll Back…") { sheet = .rollback(release, revision: revision.revision) }
+                        .controlSize(.small)
+                        .disabled(blockedReason != nil)
                 }
             }
         }

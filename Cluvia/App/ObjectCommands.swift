@@ -8,7 +8,10 @@ struct ObjectCommands: Commands {
         CommandMenu("Object") {
             let kind = session?.selectedKind
             // Only an object the user can see, and never under an open sheet (it would replace the sheet's work).
-            let usable = session.map { $0.selectionVisible && !$0.showingHelm && $0.pendingAction == nil && $0.editModel == nil && !$0.showPalette } ?? false
+            let usable = session.map {
+                $0.selectionVisible && !$0.showingHelm && $0.pendingAction == nil && $0.editModel == nil && $0.pendingConfirmation == nil
+                    && !$0.showPalette
+            } ?? false
             let key = usable ? session?.selectedObject : nil
             let available = kind.map(ResourceAction.available(for:)) ?? []
             ForEach(ResourceAction.allCases) { action in
@@ -17,7 +20,7 @@ struct ObjectCommands: Commands {
                         if let session, let kind, let key { session.request(action, kind: kind, key: key) }
                     }
                     .keyboardShortcut(action.shortcut)
-                    .disabled(key == nil || !available.contains(action))
+                    .disabled(key == nil || !available.contains(action) || session?.verdict(for: action).blockedReason != nil)
                 }
             }
         }

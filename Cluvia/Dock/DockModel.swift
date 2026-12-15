@@ -79,6 +79,13 @@ final class DockModel {
         if tabs.isEmpty { isVisible = false }
     }
 
+    /// Closes every shell tab (container and node shells), e.g. when the context becomes read-only.
+    func closeTerminals() {
+        for tab in tabs {
+            if case .terminal = tab.content { close(tab.id) }
+        }
+    }
+
     func closeAll() {
         tabs.forEach(stop)
         tabs.removeAll()

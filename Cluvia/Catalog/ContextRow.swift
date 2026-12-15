@@ -102,6 +102,7 @@ struct ContextRowMenu: View {
             get: { settings.connectsAutomatically(context.name) },
             set: { settings.setConnectsAutomatically($0, for: context.name) }
         ))
+        ContextProtectionMenu(contextName: context.name)
         Divider()
         Button("Edit…") { editing = .edit(context.name) }
         Button("Set as Current Context") {
@@ -113,5 +114,47 @@ struct ContextRowMenu: View {
         Button("Show Kubeconfig in Finder") { catalog.revealInFinder(context.name) }
         Divider()
         Button("Delete…", role: .destructive) { editing = .delete(context.name) }
+    }
+}
+
+/// Protection level of a context. Changes made here apply at once to the context's open window, if any.
+struct ContextProtectionMenu: View {
+    let contextName: String
+    @Environment(ClusterCatalogModel.self) private var catalog
+    @Environment(AppSettingsStore.self) private var settings
+
+    var body: some View {
+        let current = settings.protection(for: contextName)
+        Menu("Protection") {
+            Picker("Protection", selection: Binding(get: { current.level }, set: { setLevel($0) })) {
+                ForEach(ProtectionLevel.allCases) { level in
+                    Label(level.title, systemImage: level.symbol).tag(level)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            Toggle("Allow Port Forwarding When Read-Only", isOn: Binding(
+                get: { current.allowsPortForward },
+                set: { allowed in
+                    var setting = settings.protection(for: contextName)
+                    setting.allowsPortForward = allowed
+                    settings.setProtection(setting, for: contextName)
+                }
+            ))
+            .disabled(current.level != .readOnly)
+            Divider()
+            Text("Protection prevents mistakes in Cluvia. Access is enforced by RBAC on the cluster.")
+        }
+    }
+
+    private func setLevel(_ level: ProtectionLevel) {
+        if let session = catalog.sessions[contextName] {
+            session.protection.setLevel(level)
+        } else {
+            var setting = settings.protection(for: contextName)
+            setting.level = level
+            settings.setProtection(setting, for: contextName)
+        }
     }
 }

@@ -13,6 +13,10 @@ struct RolloutHistorySheet: View {
     @State private var confirming: DeploymentRevision?
     @State private var busy = false
     @State private var error: String?
+    @State private var typedContext = ""
+
+    /// Viewing history is a read; rolling back is a change and follows the context's protection.
+    private var verdict: ProtectionVerdict { session.protection.verdict(for: .write) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -40,13 +44,15 @@ struct RolloutHistorySheet: View {
             } else if error == nil {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
+            ProtectionGateView(verdict: verdict, contextName: session.contextName, typed: $typedContext)
             if let error { Label(error, systemImage: "xmark.octagon").foregroundStyle(.red).textSelection(.enabled) }
             HStack {
                 Button("Reload") { Task { await load() } }.disabled(busy)
                 Spacer()
                 Button("Close", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Roll Back to Revision \(selected.map { "\($0.revision)" } ?? "")") { confirming = selected }
-                    .disabled(busy || selected == nil || selected?.id == revisions?.first?.id)
+                    .disabled(busy || selected == nil || selected?.id == revisions?.first?.id
+                        || !ProtectionGateView.isSatisfied(verdict, typed: typedContext, contextName: session.contextName))
             }
         }
         .padding(20)

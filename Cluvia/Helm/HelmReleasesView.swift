@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Sidebar destination listing Helm releases, with details and release operations.
 struct HelmReleasesView: View {
+    @Environment(ContextProtection.self) private var protection: ContextProtection?
     @Bindable var model: HelmReleasesModel
     let namespaces: Set<String>
     @State private var sheet: HelmSheet?
@@ -45,7 +46,7 @@ struct HelmReleasesView: View {
         .toolbar {
             ToolbarItem {
                 Button { sheet = .install } label: { Label("Install Chart", systemImage: "plus") }
-                    .disabled(model.availability != .available)
+                    .disabled(model.availability != .available || protection?.verdict(for: .write).blockedReason != nil)
             }
             ToolbarItem {
                 Button { Task { await model.refresh() } } label: { Label("Reload", systemImage: "arrow.clockwise") }

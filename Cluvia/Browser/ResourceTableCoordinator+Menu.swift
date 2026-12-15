@@ -13,6 +13,11 @@ extension ResourceTableCoordinator: NSMenuDelegate {
             item.target = self
             item.image = NSImage(systemSymbolName: action.symbol, accessibilityDescription: nil)
             item.representedObject = MenuPayload(action: action, row: row)
+            if let reason = blockedReason(action) {
+                // Shown disabled with the reason, so the user learns why rather than finding the item gone.
+                item.action = nil
+                item.toolTip = reason
+            }
             menu.addItem(item)
         }
     }

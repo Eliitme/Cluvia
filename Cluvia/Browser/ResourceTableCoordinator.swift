@@ -12,6 +12,7 @@ final class ResourceTableCoordinator: NSObject, NSTableViewDataSource, NSTableVi
     var selection: Binding<ObjectKey?>
     var actions: [ResourceAction] = []
     var onAction: (ResourceAction, ResourceTableRow) -> Void = { _, _ in }
+    var blockedReason: (ResourceAction) -> String? = { _ in nil }
     private var columns: [ResourceTableColumn] = []
     private var extras = TableExtras.none
     private var showNamespace = false
